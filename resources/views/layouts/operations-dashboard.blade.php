@@ -78,7 +78,7 @@
     <div id="dashboardSidebarBackdrop" class="fixed inset-0 z-30 hidden bg-slate-950/25 lg:hidden" aria-hidden="true"></div>
 
     <div class="flex min-h-screen">
-        <aside id="dashboardSidebar" class="fixed inset-y-0 left-0 z-40 flex w-[240px] -translate-x-full flex-col border-r border-[#E5E7EB] bg-[#F8F9FA] transition-[width,transform] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
+        <aside id="dashboardSidebar" class="fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col border-r border-[#E5E7EB] bg-[#F8F9FA] transition-[width,transform] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
             <div class="flex h-12 shrink-0 items-center gap-2.5 border-b border-[#E5E7EB] px-4">
                 <img
                     src="{{ asset('assets/images/logo/GBTX_ROT.gif') }}"
@@ -107,7 +107,7 @@
 
                 <p class="sidebar-section-label px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Operations</p>
                 <div class="space-y-0.5">
-                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="inventoryMenu" aria-expanded="{{ request()->routeIs('admin.inventory.dashboard') ? 'true' : 'false' }}" aria-controls="inventoryMenu">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="inventoryMenu" aria-expanded="{{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*') ? 'true' : 'false' }}" aria-controls="inventoryMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <path stroke-linejoin="round" d="m3 7 9-4 9 4-9 4-9-4Z"/><path stroke-linejoin="round" d="M3 7v10l9 4 9-4V7M12 11v10"/>
                         </svg>
@@ -116,7 +116,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/>
                         </svg>
                     </button>
-                    <div id="inventoryMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.inventory.dashboard') ? '' : 'hidden' }}">
+                    <div id="inventoryMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*') ? '' : 'hidden' }}">
                         <a href="{{ route('admin.inventory.dashboard') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.inventory.dashboard') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.inventory.dashboard')) aria-current="page" @endif>Dashboard</a>
                         <a href="{{ route('admin.inventory.index') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.inventory.index', 'admin.inventory.create') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}">Inventory List</a>
                     </div>
@@ -140,7 +140,7 @@
                                     <div class="space-y-1 pb-1 pl-3">
                                         <a href="{{ route('admin.warehouses.show', $warehouseNavigationLocation) }}" @if ($isCurrentWarehouse && request()->query('sub_location') === null) aria-current="page" @endif class="block text-[11px] {{ $isCurrentWarehouse && request()->query('sub_location') === null ? 'font-medium text-[#2563EB]' : 'text-[#7891B8] hover:text-[#2563EB]' }}">All items</a>
                                         @foreach ($subLocations as $subLocation)
-                                            <a href="{{ route('admin.warehouses.show', ['location' => $warehouseNavigationLocation, 'sub_location' => $subLocation]) }}" @if ($isCurrentWarehouse && request()->query('sub_location') === $subLocation) aria-current="page" @endif class="block break-words text-[11px] {{ $isCurrentWarehouse && request()->query('sub_location') === $subLocation ? 'font-medium text-[#2563EB]' : 'text-[#7891B8] hover:text-[#2563EB]' }}">{{ $subLocation }}</a>
+                                            <a href="{{ route('admin.warehouses.show', ['location' => $warehouseNavigationLocation, 'sub_location' => $subLocation]) }}" @if ($isCurrentWarehouse && request()->query('sub_location') === $subLocation) aria-current="page" @endif class="block wrap-break-word text-[11px] {{ $isCurrentWarehouse && request()->query('sub_location') === $subLocation ? 'font-medium text-[#2563EB]' : 'text-[#7891B8] hover:text-[#2563EB]' }}">{{ $subLocation }}</a>
                                         @endforeach
                                     </div>
                                 </details>
@@ -165,16 +165,16 @@
                         <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Project Lists</button>
                     </div>
 
-                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="logisticsMenu" aria-expanded="false" aria-controls="logisticsMenu">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="logisticsMenu" aria-expanded="{{ request()->routeIs('admin.delivery-receipts.*') ? 'true' : 'false' }}" aria-controls="logisticsMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v11H3zM14 11h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>
                         </svg>
                         <span class="sidebar-copy flex-1">Logistics</span>
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
-                    <div id="logisticsMenu" class="sidebar-subnav hidden pb-1 pl-8">
+                    <div id="logisticsMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.delivery-receipts.*') ? '' : 'hidden' }}">
                         <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Receiving</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Delivery</button>
+                        <a href="{{ route('admin.delivery-receipts.index') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.delivery-receipts.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.delivery-receipts.*')) aria-current="page" @endif>Delivery Receipts</a>
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="importMenu" aria-expanded="false" aria-controls="importMenu">
@@ -238,7 +238,7 @@
         </aside>
 
         @if (request()->routeIs('admin.settings.*', 'admin.users.*'))
-            <aside id="settingsSidebar" class="hidden w-[210px] shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:sticky lg:top-0 lg:flex lg:h-screen">
+            <aside id="settingsSidebar" class="hidden w-52.5 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:sticky lg:top-0 lg:flex lg:h-screen">
                 <div class="flex h-12 shrink-0 items-center gap-2 border-b border-[#E5E7EB] px-4">
                     <svg class="h-4 w-4 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                         <rect x="4" y="4" width="16" height="16" rx="2"/><path stroke-linecap="round" d="M9 8h6M9 12h6M9 16h3"/>
@@ -250,7 +250,11 @@
                     <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">General</p>
                     <div class="space-y-0.5">
                         <button type="button" disabled title="Application settings are not connected" class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">App</button>
-                        <a href="{{ route('admin.settings.profile') }}" @if (request()->routeIs('admin.settings.profile*')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.profile*') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Profile</a>
+                        @if (\Illuminate\Support\Facades\Route::has('admin.settings.profile'))
+                            <a href="{{ route('admin.settings.profile') }}" @if (request()->routeIs('admin.settings.profile*')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.profile*') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Profile</a>
+                        @else
+                            <button type="button" disabled title="Profile settings are not connected" class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">Profile</button>
+                        @endif
                         <a href="{{ route('admin.settings.security') }}" @if (request()->routeIs('admin.settings.security*')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.security*') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Security</a>
                         <button type="button" disabled title="API settings are not connected" class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">API</button>
                     </div>
@@ -269,7 +273,11 @@
                         <div class="space-y-0.5">
                             <a href="{{ route('admin.settings.companies') }}" @if (request()->routeIs('admin.settings.companies')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.companies') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Company</a>
                             <a href="{{ route('admin.settings.departments') }}" @if (request()->routeIs('admin.settings.departments')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.departments') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Department</a>
-                            <a href="{{ route('admin.settings.locations') }}" @if (request()->routeIs('admin.settings.locations')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.locations') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Warehouse/Location</a>
+                            @if (\Illuminate\Support\Facades\Route::has('admin.settings.locations'))
+                                <a href="{{ route('admin.settings.locations') }}" @if (request()->routeIs('admin.settings.locations')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.locations') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Warehouse/Location</a>
+                            @else
+                                <button type="button" disabled title="Warehouse/Location settings are not connected" class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">Warehouse/Location</button>
+                            @endif
                             <a href="{{ route('admin.settings.partners') }}" @if (request()->routeIs('admin.settings.partners')) aria-current="page" @endif class="flex h-8 items-center gap-2 rounded-sm px-2 {{ request()->routeIs('admin.settings.partners') ? 'bg-[#EAECEF] font-medium text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}">Supplier/Client</a>
                         </div>
 
@@ -335,12 +343,21 @@
                         </div>
 
                         <div class="border-t border-[#E5E7EB] py-1">
+                            @if (\Illuminate\Support\Facades\Route::has('admin.settings.profile'))
                             <a href="{{ route('admin.settings.profile') }}" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
                                 <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                     <circle cx="12" cy="8" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 21a8 8 0 0 1 16 0"/>
                                 </svg>
                                 <span>Profile</span>
                             </a>
+                            @else
+                                <button type="button" disabled title="Profile settings are not connected" class="flex h-9 w-full cursor-not-allowed items-center gap-2.5 px-3 text-left text-[12px] text-slate-400">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <circle cx="12" cy="8" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 21a8 8 0 0 1 16 0"/>
+                                    </svg>
+                                    <span>Profile</span>
+                                </button>
+                            @endif
                             @if (Auth::user()->canAccessAdminCredentials())
                                 <a href="{{ route('admin.settings.companies') }}" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
                                     <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
