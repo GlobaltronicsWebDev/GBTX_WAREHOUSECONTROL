@@ -860,6 +860,13 @@ class AdminDashboardTest extends TestCase
             'user_id' => null,
             'reference_id' => 'SRF-NOTIFY-001',
         ]);
+
+        $this->actingAs($joshua)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Open SRF notifications')
+            ->assertSee('SRF Notifications')
+            ->assertSee('SRF-NOTIFY-001');
     }
 
     public function test_auto_generated_srf_number_starts_at_2026_0957(): void

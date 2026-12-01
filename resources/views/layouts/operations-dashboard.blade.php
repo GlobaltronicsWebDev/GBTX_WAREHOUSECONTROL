@@ -325,7 +325,60 @@
                     </span>
                 </div>
 
-                <div id="accountMenuRoot" class="relative shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <div id="notificationMenuRoot" class="relative">
+                        <button type="button" id="notificationMenuToggle" class="relative flex h-8 w-8 items-center justify-center rounded-sm text-slate-500 hover:bg-[#F8F9FA] hover:text-[#2563EB]" aria-label="Open SRF notifications" aria-controls="notificationMenu" aria-expanded="false">
+                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                            </svg>
+                            @if (($unreadSrfNotificationCount ?? 0) > 0)
+                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min($unreadSrfNotificationCount, 99) }}</span>
+                            @endif
+                        </button>
+
+                        <div id="notificationMenu" class="absolute right-0 top-full z-50 mt-2 hidden w-[min(22rem,calc(100vw-2rem))] border border-[#E5E7EB] bg-white" aria-label="SRF notifications">
+                            <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2.5">
+                                <div>
+                                    <p class="text-[12px] font-semibold text-slate-900">SRF Notifications</p>
+                                    <p class="text-[10px] text-slate-500">Requests and approval status updates</p>
+                                </div>
+                                @if (($unreadSrfNotificationCount ?? 0) > 0)
+                                    <form method="POST" action="{{ route('admin.notifications.markAllRead') }}">
+                                        @csrf
+                                        <button type="submit" class="text-[10px] font-medium text-[#2563EB] hover:underline">Mark all read</button>
+                                    </form>
+                                @endif
+                            </div>
+
+                            <div class="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto">
+                                @forelse (($headerSrfNotifications ?? collect()) as $notification)
+                                    <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <a href="{{ route('admin.dashboard') }}#alertsPanel" class="min-w-0 text-[11px] font-medium leading-4 text-slate-800 hover:text-[#2563EB]">{{ $notification->title }}</a>
+                                            <time class="shrink-0 font-mono text-[9px] text-slate-400">{{ $notification->created_at?->diffForHumans(null, true, true) }}</time>
+                                        </div>
+                                        <p class="mt-1 text-[10px] leading-4 text-slate-500">{{ $notification->message }}</p>
+                                        <div class="mt-1.5 flex items-center justify-between gap-2">
+                                            <span class="truncate font-mono text-[9px] text-slate-400">{{ $notification->reference_id }}</span>
+                                            @unless ($notification->is_read)
+                                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-[9px] font-medium text-[#2563EB] hover:underline">Mark read</button>
+                                                </form>
+                                            @endunless
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="px-3 py-7 text-center">
+                                        <p class="text-[11px] font-medium text-slate-700">No SRF notifications</p>
+                                        <p class="mt-1 text-[10px] text-slate-500">Requests and approval updates will appear here.</p>
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="accountMenuRoot" class="relative shrink-0">
                     <button type="button" id="accountMenuToggle" aria-label="Open account menu for {{ Auth::user()->name }}" aria-controls="accountMenu" aria-expanded="false" class="flex items-center gap-2 rounded-sm border border-transparent px-2 py-1 hover:border-[#E5E7EB] hover:bg-[#F8F9FA]">
                         <span class="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[12px] font-semibold text-slate-700">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                         <span class="hidden max-w-32 truncate text-[12px] font-medium text-slate-700 sm:inline">{{ Auth::user()->name }}</span>
@@ -393,6 +446,7 @@
                             </button>
                         </form>
                     </div>
+                    </div>
                 </div>
             </header>
 
@@ -437,6 +491,9 @@
         const sidebar = document.getElementById('dashboardSidebar');
         const sidebarBackdrop = document.getElementById('dashboardSidebarBackdrop');
         const sidebarToggle = document.getElementById('sidebarToggle');
+        const notificationMenuRoot = document.getElementById('notificationMenuRoot');
+        const notificationMenu = document.getElementById('notificationMenu');
+        const notificationMenuToggle = document.getElementById('notificationMenuToggle');
         const accountMenuRoot = document.getElementById('accountMenuRoot');
         const accountMenu = document.getElementById('accountMenu');
         const accountMenuToggle = document.getElementById('accountMenuToggle');
@@ -483,13 +540,29 @@
             accountMenuToggle.setAttribute('aria-expanded', 'false');
         };
 
+        const closeNotificationMenu = () => {
+            notificationMenu.classList.add('hidden');
+            notificationMenuToggle.setAttribute('aria-expanded', 'false');
+        };
+
+        notificationMenuToggle.addEventListener('click', () => {
+            const isExpanded = notificationMenuToggle.getAttribute('aria-expanded') === 'true';
+            notificationMenu.classList.toggle('hidden', isExpanded);
+            notificationMenuToggle.setAttribute('aria-expanded', String(!isExpanded));
+            closeAccountMenu();
+        });
+
         accountMenuToggle.addEventListener('click', () => {
             const isExpanded = accountMenuToggle.getAttribute('aria-expanded') === 'true';
             accountMenu.classList.toggle('hidden', isExpanded);
             accountMenuToggle.setAttribute('aria-expanded', String(!isExpanded));
+            closeNotificationMenu();
         });
 
         document.addEventListener('click', (event) => {
+            if (!notificationMenuRoot.contains(event.target)) {
+                closeNotificationMenu();
+            }
             if (!accountMenuRoot.contains(event.target)) {
                 closeAccountMenu();
             }
@@ -609,6 +682,7 @@
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
+                closeNotificationMenu();
                 closeAccountMenu();
                 closeMobileSidebar();
                 document.querySelectorAll('[data-modal]').forEach((modal) => {
