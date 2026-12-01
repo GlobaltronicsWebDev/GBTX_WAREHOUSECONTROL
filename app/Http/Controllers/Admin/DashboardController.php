@@ -196,8 +196,8 @@ class DashboardController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.uom' => ['nullable', 'string', 'max:50'],
             'items.*.remarks' => ['nullable', 'string', 'max:1000'],
-            'department' => ['nullable', 'string', 'max:100'],
-            'prepared_by' => ['required', 'string', 'max:100'],
+            'department' => ['nullable', 'string', Rule::in(['TECHNICAL', 'IT', 'SALES', 'PURCHASING'])],
+            'prepared_by' => ['nullable', 'string', 'max:100'],
             'noted_by' => ['nullable', 'string', 'max:100'],
             'pre_approved_by' => ['nullable', 'string', 'max:100'],
             'approved_by' => ['nullable', 'string', 'max:100'],
@@ -215,8 +215,14 @@ class DashboardController extends Controller
         $validated['client'] = ($validated['client'] ?? null) ?: $validated['project_name'];
         $validated['po_number'] = ($validated['po_number'] ?? null) ?: $validated['srf_number'];
         $validated['requisition_date'] = ($validated['requisition_date'] ?? null) ?: date('Y-m-d');
-        $validated['department'] = ($validated['department'] ?? null) ?: 'GENERAL';
-        $validated['approved_by'] = ($validated['approved_by'] ?? null) ?: 'Macy Guido Lee';
+        $validated['department'] = $validated['department'] ?? 'TECHNICAL';
+        $signatories = match ($validated['department']) {
+            'IT' => ['Stephanie Refe', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+            default => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
+        };
+        [$validated['prepared_by'], $validated['pre_approved_by'], $validated['approved_by']] = $signatories;
 
         DB::transaction(function () use ($validated, $request): void {
             foreach ($validated['items'] as $item) {

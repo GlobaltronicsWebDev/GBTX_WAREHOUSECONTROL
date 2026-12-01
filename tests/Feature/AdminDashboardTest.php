@@ -821,6 +821,73 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('items[0][item_model]', false);
     }
 
+    public function test_srf_creation_form_offers_only_supported_departments(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $response = $this->actingAs($techUser)->get(route('admin.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('name="department"', false);
+        foreach (['TECHNICAL', 'IT', 'SALES', 'PURCHASING'] as $department) {
+            $response->assertSee('<option value="'.$department.'"', false);
+        }
+
+        $response->assertDontSee('<option value="WAREHOUSE"', false);
+    }
+
+    public function test_srf_rejects_unsupported_department(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($techUser)
+            ->post(route('admin.operations.installation.srf'), [
+                'department' => 'WAREHOUSE',
+                'items' => [[
+                    'item_model' => 'INVALID-DEPARTMENT-ITEM',
+                    'quantity' => 1,
+                ]],
+                'prepared_by' => $techUser->name,
+            ])
+            ->assertSessionHasErrors('department');
+    }
+
+    public function test_srf_signatories_are_selected_by_department(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $expectedSignatories = [
+            'TECHNICAL' => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
+            'IT' => ['Stephanie Refe', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+        ];
+
+        foreach ($expectedSignatories as $department => [$preparedBy, $preApprovedBy, $approvedBy]) {
+            $srfNumber = 'SRF-'.$department;
+
+            $this->actingAs($user)->post(route('admin.operations.installation.srf'), [
+                'department' => $department,
+                'srf_number' => $srfNumber,
+                'items' => [[
+                    'item_model' => $department.'-ITEM',
+                    'quantity' => 1,
+                ]],
+            ])->assertRedirect(route('admin.dashboard'));
+
+            $this->assertDatabaseHas('srf_requisitions', [
+                'srf_number' => $srfNumber,
+                'department' => $department,
+                'prepared_by' => $preparedBy,
+                'pre_approved_by' => $preApprovedBy,
+                'approved_by' => $approvedBy,
+            ]);
+        }
+    }
+
     public function test_joshua_and_ariel_receive_srf_request_and_decision_notifications(): void
     {
         $joshua = User::factory()->create([
@@ -1347,8 +1414,9 @@ class AdminDashboardTest extends TestCase
 
         $pdfResponse = $this->actingAs($user)->get(route('admin.srf.pdf', urlencode('2026 - 2000')));
         $pdfResponse->assertOk();
-        $pdfResponse->assertSee('SALES');
         $pdfResponse->assertSee('Anne Libo-on');
+        $pdfResponse->assertSee('Teddy Bajeta');
+        $pdfResponse->assertSee('Macy Guido Lee');
         $pdfResponse->assertSee('DISPLAY-DEMO-1');
     }
 

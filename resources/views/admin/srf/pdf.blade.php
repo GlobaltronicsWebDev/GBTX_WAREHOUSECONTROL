@@ -622,19 +622,12 @@
             <!-- Signatories Section -->
             @php
                 $dept = strtoupper($first->department ?? 'SALES');
-                $prepName = $dept === 'TECHNICAL' ? 'Joshua Labios' : ($first->prepared_by ?: match($dept) {
-                    'SALES' => 'Anne Libo-on',
-                    'PURCHASING' => 'Darriane Imperial',
-                    'IT' => 'Stephanie Refe',
-                    'WAREHOUSE' => 'Warehouse Team',
-                    default => '',
-                });
-                $preAppName = $dept === 'TECHNICAL' ? 'Teddy Mar Bajeta' : ($first->pre_approved_by ?? match($dept) {
-                    'SALES', 'PURCHASING', 'IT' => 'Teddy Bajeta',
-                    'WAREHOUSE' => '',
-                    default => 'Teddy Bajeta',
-                });
-                $appName = $dept === 'TECHNICAL' ? 'Macy Guido Lee' : ($first->approved_by ?: 'Macy Guido Lee');
+                [$prepName, $preAppName, $appName] = match ($dept) {
+                    'IT' => ['Stephanie Refe', 'Teddy Bajeta', 'Macy Guido Lee'],
+                    'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+                    'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+                    default => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
+                };
             @endphp
 
             <div class="signatories-heading">SIGNATORIES</div>

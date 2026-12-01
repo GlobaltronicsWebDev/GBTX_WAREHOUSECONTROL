@@ -243,11 +243,17 @@
                             <input type="date" name="date_needed" value="{{ old('date_needed') }}" class="tabular-nums mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
                         </label>
                         <label class="text-[11px] font-medium text-slate-600">Department
-                            <input name="department" value="{{ old('department', Auth::user()->isTechnical() ? 'TECHNICAL' : 'WAREHOUSE') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
+                            <select id="srfDepartment" name="department" onchange="updateSrfSignatories()" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
+                                @foreach (['TECHNICAL', 'IT', 'SALES', 'PURCHASING'] as $department)
+                                    <option value="{{ $department }}" @selected(old('department', 'TECHNICAL') === $department)>{{ $department }}</option>
+                                @endforeach
+                            </select>
                         </label>
                         <label class="text-[11px] font-medium text-slate-600">Prepared by
-                            <input name="prepared_by" value="{{ old('prepared_by', Auth::user()->name) }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
+                            <input id="srfPreparedBy" name="prepared_by" value="{{ old('prepared_by', 'Joshua Labios') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-[#F8F9FA] px-2 text-[12px] text-slate-700 outline-none" readonly>
                         </label>
+                        <input id="srfPreApprovedBy" type="hidden" name="pre_approved_by" value="{{ old('pre_approved_by', 'Teddy Mar Bajeta') }}">
+                        <input id="srfApprovedBy" type="hidden" name="approved_by" value="{{ old('approved_by', 'Macy Guido Lee') }}">
                     </div>
                     <input type="hidden" name="srf_number" value="{{ $autoSrfNumber }}">
                     <input type="hidden" name="sso_number" value="{{ $autoSsoNumber }}">
@@ -300,6 +306,43 @@
         </div>
         <script>
             let srfItemIndex = 0;
+            const srfSignatories = {
+                TECHNICAL: {
+                    preparedBy: 'Joshua Labios',
+                    preApprovedBy: 'Teddy Mar Bajeta',
+                    approvedBy: 'Macy Guido Lee',
+                },
+                IT: {
+                    preparedBy: 'Stephanie Refe',
+                    preApprovedBy: 'Teddy Bajeta',
+                    approvedBy: 'Macy Guido Lee',
+                },
+                SALES: {
+                    preparedBy: 'Anne Libo-on',
+                    preApprovedBy: 'Teddy Bajeta',
+                    approvedBy: 'Macy Guido Lee',
+                },
+                PURCHASING: {
+                    preparedBy: 'Darriane Imperial',
+                    preApprovedBy: 'Teddy Bajeta',
+                    approvedBy: 'Macy Guido Lee',
+                },
+            };
+
+            function updateSrfSignatories() {
+                const department = document.getElementById('srfDepartment').value;
+                const signatories = srfSignatories[department];
+
+                if (!signatories) {
+                    return;
+                }
+
+                document.getElementById('srfPreparedBy').value = signatories.preparedBy;
+                document.getElementById('srfPreApprovedBy').value = signatories.preApprovedBy;
+                document.getElementById('srfApprovedBy').value = signatories.approvedBy;
+            }
+
+            updateSrfSignatories();
 
             function openInstallationSrfModal() {
                 document.getElementById('installationSrfModal')?.classList.replace('hidden', 'flex');
