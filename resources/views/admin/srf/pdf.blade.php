@@ -443,6 +443,18 @@
             table-layout: fixed;
         }
 
+        .signatories-heading {
+            margin-top: 10px;
+            border-top: 1.5px solid #111827;
+            border-left: 1.5px solid #111827;
+            border-right: 1.5px solid #111827;
+            padding: 5px 6px;
+            background: #f5f5f5;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
         .official-signatures th,
         .official-signatures td {
             width: 33.333%;
@@ -607,64 +619,25 @@
                 </tbody>
             </table>
 
-            <!-- Signatories Section (PREPARED BY, NOTED BY, PRE-APPROVED BY, APPROVED BY) -->
+            <!-- Signatories Section -->
             @php
                 $dept = strtoupper($first->department ?? 'SALES');
-
-                $prepDesc = match($dept) {
-                    'SALES' => 'Sales Admin',
-                    'PURCHASING' => 'Purchasing',
-                    'TECHNICAL' => 'Project Team Lead',
-                    'WAREHOUSE' => 'Warehouse',
-                    'LOGISTICS' => 'Logistics Officer',
-                    'MARKETING' => 'Marketing Specialist',
-                    'IT' => 'IT Specialist',
-                    default => 'Requisition Officer',
-                };
-
-                $notedDesc = match($dept) {
-                    'SALES' => 'Sales Admin Manager',
-                    'TECHNICAL' => 'Warehouse / Project Management',
-                    'IT' => 'Senior IT Research and Development',
-                    'WAREHOUSE', 'PURCHASING' => '',
-                    default => '',
-                };
-
-                $preAppDesc = match($dept) {
-                    'SALES', 'TECHNICAL', 'LOGISTICS', 'MARKETING' => 'PMO Technical',
-                    'PURCHASING', 'IT' => 'PMO Technical Officer',
-                    'WAREHOUSE' => '',
-                    default => 'PMO Technical',
-                };
-
-                $appDesc = 'Chief of Services Officer';
-
-                $prepName = $first->prepared_by ?: match($dept) {
+                $prepName = $dept === 'TECHNICAL' ? 'Joshua Labios' : ($first->prepared_by ?: match($dept) {
                     'SALES' => 'Anne Libo-on',
                     'PURCHASING' => 'Darriane Imperial',
-                    'TECHNICAL' => 'Ariel Moro',
                     'IT' => 'Stephanie Refe',
                     'WAREHOUSE' => 'Warehouse Team',
                     default => '',
-                };
-
-                $notedName = $first->noted_by ?? match($dept) {
-                    'SALES' => 'Bernadette Federez',
-                    'TECHNICAL' => 'Joshua Labios / Felix Tumambing',
-                    'IT' => 'Paz Liquigan',
-                    default => '',
-                };
-
-                $preAppName = $first->pre_approved_by ?? match($dept) {
+                });
+                $preAppName = $dept === 'TECHNICAL' ? 'Teddy Mar Bajeta' : ($first->pre_approved_by ?? match($dept) {
                     'SALES', 'PURCHASING', 'IT' => 'Teddy Bajeta',
-                    'TECHNICAL' => 'Teddy Mar Bajeta',
                     'WAREHOUSE' => '',
                     default => 'Teddy Bajeta',
-                };
-
-                $appName = $first->approved_by ?: 'Macy Guido Lee';
+                });
+                $appName = $dept === 'TECHNICAL' ? 'Macy Guido Lee' : ($first->approved_by ?: 'Macy Guido Lee');
             @endphp
 
+            <div class="signatories-heading">SIGNATORIES</div>
             <table class="official-signatures">
                 <thead>
                     <tr>

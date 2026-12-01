@@ -1293,7 +1293,11 @@ class AdminDashboardTest extends TestCase
         $response->assertSee('Globaltronics');
         $response->assertSee('Outdoor LED panel');
         $response->assertSee('12');
-        $response->assertSee('Ariel Moro');
+        $response->assertSee('SIGNATORIES');
+        $response->assertSee('Joshua Labios');
+        $response->assertSee('Teddy Mar Bajeta');
+        $response->assertSee('Macy Guido Lee');
+        $response->assertDontSee('Ariel Moro');
     }
 
     public function test_srf_submission_and_pdf_with_sales_department(): void
