@@ -319,12 +319,12 @@
                 },
                 SALES: {
                     preparedBy: 'Anne Libo-on',
-                    preApprovedBy: 'Paz Liquigan',
+                    preApprovedBy: 'Teddy Bajeta',
                     approvedBy: 'Macy Guido Lee',
                 },
                 PURCHASING: {
                     preparedBy: 'Darriane Imperial',
-                    preApprovedBy: 'Paz Liquigan',
+                    preApprovedBy: 'Teddy Bajeta',
                     approvedBy: 'Macy Guido Lee',
                 },
             };

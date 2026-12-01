@@ -218,8 +218,8 @@ class DashboardController extends Controller
         $validated['department'] = $validated['department'] ?? 'TECHNICAL';
         $signatories = match ($validated['department']) {
             'IT' => ['Stephanie Refe', 'Paz Liquigan', 'Macy Guido Lee'],
-            'SALES' => ['Anne Libo-on', 'Paz Liquigan', 'Macy Guido Lee'],
-            'PURCHASING' => ['Darriane Imperial', 'Paz Liquigan', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
             default => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
         };
         [$validated['prepared_by'], $validated['pre_approved_by'], $validated['approved_by']] = $signatories;
