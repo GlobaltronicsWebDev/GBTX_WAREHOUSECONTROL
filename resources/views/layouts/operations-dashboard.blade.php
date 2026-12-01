@@ -205,7 +205,7 @@
                         <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Payment Requests</button>
                     </div>
 
-                    <a href="{{ route('admin.srf.approved') }}" class="sidebar-nav-button flex h-8 items-center gap-2.5 rounded-sm px-2 text-slate-700 hover:bg-[#EAECEF]">
+                    <a href="{{ route('admin.srf.approved') }}" class="sidebar-nav-button flex h-8 items-center gap-2.5 rounded-sm px-2 {{ request()->routeIs('admin.srf.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" @if (request()->routeIs('admin.srf.*')) aria-current="page" @endif>
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16.5 9"/>
                         </svg>
@@ -308,6 +308,8 @@
                             Settings <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Companies')</span>
                         @elseif (request()->routeIs('admin.reports.*'))
                             <span class="font-medium text-slate-800">Reports</span>
+                        @elseif (request()->routeIs('admin.srf.*'))
+                            Requisitions <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Approved SRFs')</span>
                         @elseif (request()->routeIs('admin.warehouses.*'))
                             Warehouse <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Overview')</span>
                         @else
