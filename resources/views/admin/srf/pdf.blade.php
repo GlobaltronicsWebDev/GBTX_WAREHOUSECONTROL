@@ -354,6 +354,128 @@
             font-family: 'JetBrains Mono', monospace;
         }
 
+        .official-form {
+            padding: 0 18px 18px;
+        }
+
+        .official-title {
+            padding: 15px 0 10px;
+            text-align: center;
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: .4px;
+        }
+
+        .official-info {
+            display: grid;
+            grid-template-columns: minmax(0, 2.15fr) minmax(220px, 1fr);
+            column-gap: 28px;
+            row-gap: 8px;
+            margin-bottom: 12px;
+            font-size: 12px;
+        }
+
+        .official-field {
+            display: grid;
+            grid-template-columns: 105px minmax(0, 1fr);
+            align-items: end;
+            min-height: 20px;
+        }
+
+        .official-field .field-label {
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .official-field .field-value {
+            min-width: 0;
+            border-bottom: 1px solid #111827;
+            padding: 0 3px 2px;
+            font-weight: 500;
+            overflow-wrap: anywhere;
+        }
+
+        .official-field.compact {
+            grid-template-columns: 82px minmax(0, 1fr);
+        }
+
+        .official-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 12px;
+        }
+
+        .official-table th,
+        .official-table td {
+            border: 1.5px solid #111827;
+            padding: 6px 8px;
+            vertical-align: middle;
+        }
+
+        .official-table th {
+            background: #f5f5f5;
+            text-align: center;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .official-table td {
+            min-height: 32px;
+        }
+
+        .official-table .qty,
+        .official-table .uom {
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .nothing-follows td {
+            height: 28px;
+            text-align: center;
+            font-weight: 800;
+        }
+
+        .official-signatures {
+            width: 100%;
+            margin-top: 0;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .official-signatures th,
+        .official-signatures td {
+            width: 33.333%;
+            border-left: 1.5px solid #111827;
+            border-right: 1.5px solid #111827;
+            text-align: center;
+        }
+
+        .official-signatures th {
+            border-top: 1.5px solid #111827;
+            border-bottom: 1.5px solid #111827;
+            padding: 5px 6px;
+            background: #f5f5f5;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .official-signatures td {
+            height: 84px;
+            border-bottom: 1.5px solid #111827;
+            padding: 42px 10px 8px;
+            vertical-align: bottom;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: capitalize;
+        }
+
+        .official-signatures th:first-child,
+        .official-signatures td:first-child {
+            border-left-width: 1.5px;
+        }
+
         @media print {
             body {
                 background: #ffffff;
@@ -418,103 +540,70 @@
             @endif
         </div>
 
-        <div class="content-body">
-            
-            <!-- Document Title -->
-            <div class="doc-header">
-                <h1>STOCK REQUISITION FORM</h1>
-                <div class="doc-subtitle">
-                    DOC REF: SOP-WMS-SRF-01 • FLOWCHART STEP 1 &amp; 2 HARDWARE CLEARANCE
+        <div class="official-form">
+            <h1 class="official-title">STOCK REQUISITION FORM</h1>
+
+            <div class="official-info">
+                <div class="official-field">
+                    <span class="field-label">Client:</span>
+                    <span class="field-value">{{ $first->client ?? $first->project_name ?? '—' }}</span>
+                </div>
+                <div class="official-field compact">
+                    <span class="field-label">Date:</span>
+                    <span class="field-value font-mono">{{ $first->requisition_date?->format('F j, Y') ?? $first->created_at->format('F j, Y') }}</span>
+                </div>
+                <div class="official-field">
+                    <span class="field-label">Project / Description:</span>
+                    <span class="field-value">{{ $first->project_name }}</span>
+                </div>
+                <div class="official-field compact">
+                    <span class="field-label">SRF No:</span>
+                    <span class="field-value font-mono">{{ $first->srf_number }}</span>
+                </div>
+                <div class="official-field">
+                    <span class="field-label">PO:</span>
+                    <span class="field-value font-mono">{{ $first->po_number ?: '—' }}</span>
+                </div>
+                <div class="official-field compact">
+                    <span class="field-label">SSO No:</span>
+                    <span class="field-value font-mono">{{ $first->sso_number ?: '—' }}</span>
+                </div>
+                <div class="official-field">
+                    <span class="field-label">Date Needed:</span>
+                    <span class="field-value font-mono">{{ $first->date_needed?->format('F j, Y') ?? 'Immediate' }}</span>
+                </div>
+                <div class="official-field compact">
+                    <span class="field-label">Status:</span>
+                    <span class="field-value">{{ in_array($first->status, ['approved', 'completed', 'verified']) ? 'APPROVED' : str($first->status)->replace('_', ' ')->upper() }}</span>
                 </div>
             </div>
 
-            <!-- Form Data Values Table -->
-            <table class="info-table">
-                <tr>
-                    <td class="label">CLIENT</td>
-                    <td class="val">{{ $first->client ?? $first->project_name }}</td>
-                    <td class="label">SRF #</td>
-                    <td class="val font-mono" style="color: #0369a1; font-weight: 700;">{{ $first->srf_number }}</td>
-                </tr>
-                <tr>
-                    <td class="label">PO #</td>
-                    <td class="val font-mono">{{ $first->po_number ?? 'N/A' }}</td>
-                    <td class="label">SSO NO.</td>
-                    <td class="val font-mono" style="color: #1e3a8a; font-weight: 700;">{{ $first->sso_number }}</td>
-                </tr>
-                <tr>
-                    <td class="label">PROJECT NAME</td>
-                    <td class="val">{{ $first->project_name }}</td>
-                    <td class="label">DATE FILED</td>
-                    <td class="val font-mono">{{ $first->requisition_date?->format('F d, Y') ?? $first->created_at->format('F d, Y') }}</td>
-                </tr>
-                <tr>
-                    <td class="label">DEPARTMENT</td>
-                    <td class="val font-mono" style="color: #0284c7; font-weight: 700;">{{ $first->department ?? 'SALES' }}</td>
-                    <td class="label">DATE NEEDED</td>
-                    <td class="val font-mono" style="color: #b45309; font-weight: 700;">
-                        {{ $first->date_needed?->format('F d, Y') ?? 'Immediate' }}
-                    </td>
-                </tr>
-                <tr>
-                    <td class="label">APPROVAL STATUS</td>
-                    <td class="val" colspan="3">
-                        @php
-                            $st = $first->status;
-                            $stKey = in_array($st, ['approved', 'completed', 'verified']) ? 'approved' : ($st === 'declined' || $st === 'rejected' ? 'declined' : ($st === 'on_hold' ? 'on_hold' : 'pending'));
-                            $stLabel = in_array($st, ['approved', 'completed', 'verified']) ? 'APPROVED' : ($st === 'declined' || $st === 'rejected' ? 'DECLINED' : ($st === 'on_hold' ? 'ON HOLD' : 'FOR APPROVAL'));
-                        @endphp
-                        <span class="badge-status badge-{{ $stKey }}">{{ $stLabel }}</span>
-                    </td>
-                </tr>
-            </table>
-
-
-            <!-- Requisition Items Table -->
-            <div class="section-heading">
-                <span>Requested Hardware &amp; Material Specifications</span>
-                <span class="font-mono text-slate-500 font-normal">Total: {{ $items->count() }} item(s)</span>
-            </div>
-
-            <table class="items-table">
+            <table class="official-table">
                 <thead>
                     <tr>
-                        <th style="width: 5%; text-align: center;">#</th>
-                        <th style="width: 10%; text-align: center;">QTY</th>
-                        <th style="width: 8%; text-align: center;">UOM</th>
-                        <th style="width: 40%;">HARDWARE MODEL &amp; DESCRIPTION</th>
-                        <th style="width: 22%;">REMARKS / PURPOSE</th>
-                        <th style="width: 15%; text-align: center;">INVENTORY STATUS</th>
+                        <th style="width: 12%;">QTY</th>
+                        <th style="width: 12%;">UOM</th>
+                        <th style="width: 48%;">ITEM DESCRIPTION</th>
+                        <th style="width: 28%;">REMARKS</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($items as $idx => $it)
+                    @foreach ($items as $it)
                         <tr>
-                            <td style="text-align: center; font-weight: 700;" class="font-mono">{{ $idx + 1 }}</td>
-                            <td style="text-align: center; font-weight: 700; color: #1d4ed8;" class="font-mono">{{ $it->quantity }}</td>
-                            <td style="text-align: center; font-weight: 600;" class="font-mono">{{ $it->uom ?? 'PCS' }}</td>
+                            <td class="qty font-mono">{{ $it->quantity }}</td>
+                            <td class="uom font-mono">{{ $it->uom ?? 'PCS' }}</td>
                             <td>
-                                <strong style="color: #0f172a; display: block;">{{ $it->item_model ?? 'Hardware Item' }}</strong>
-                                <span style="font-size: 10px; color: #64748b;">
-                                    @if ($it->item_category)
-                                        Cat: {{ $it->item_category }}
-                                    @endif
-                                    @if ($it->item_manufacturer)
-                                        • Mfr: {{ $it->item_manufacturer }}
-                                    @endif
-                                </span>
+                                {{ $it->item_model ?? 'Hardware Item' }}
                                 @if ($it->item_description)
-                                    <span style="display: block; font-size: 9px; color: #64748b;">{{ $it->item_description }}</span>
+                                    <span style="display: block; font-size: 10px;">{{ $it->item_description }}</span>
                                 @endif
                             </td>
-                            <td>
-                                <span>{{ $it->remarks ?? 'Standard site allocation' }}</span>
-                            </td>
-                            <td style="text-align: center;">
-                                <span style="color: #475569; font-weight: 700; font-size: 10px;">NOT TRACKED</span>
-                            </td>
+                            <td>{{ $it->remarks ?: '—' }}</td>
                         </tr>
                     @endforeach
+                    <tr class="nothing-follows">
+                        <td colspan="4">--NOTHING FOLLOWS--</td>
+                    </tr>
                 </tbody>
             </table>
 
@@ -576,78 +665,22 @@
                 $appName = $first->approved_by ?: 'Macy Guido Lee';
             @endphp
 
-            <div class="signatories-container">
-                <div class="signatories-header">
-                    <span>Authorized Verification Signatories &amp; Clearance Chain ({{ $dept }} DEPARTMENT)</span>
-                </div>
-                <table class="signatories-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 25%;">
-                                <div class="signatory-title">PREPARED BY</div>
-                                <div class="signatory-desc">{{ $prepDesc }}</div>
-                            </th>
-                            <th style="width: 25%;">
-                                <div class="signatory-title">NOTED BY</div>
-                                <div class="signatory-desc">{{ $notedDesc }}</div>
-                            </th>
-                            <th style="width: 25%;">
-                                <div class="signatory-title">PRE-APPROVED BY</div>
-                                <div class="signatory-desc">{{ $preAppDesc }}</div>
-                            </th>
-                            <th style="width: 25%;">
-                                <div class="signatory-title">APPROVED BY</div>
-                                <div class="signatory-desc">{{ $appDesc }}</div>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>
-                                <div class="signatory-space"></div>
-                                <div class="signatory-line"></div>
-                                <div class="signatory-name">{{ $prepName }}</div>
-                                <div class="signatory-meta">Filed: {{ $first->requisition_date?->format('M d, Y') ?? $first->created_at->format('M d, Y') }}</div>
-                            </td>
-                            <td>
-                                <div class="signatory-space"></div>
-                                <div class="signatory-line"></div>
-                                <div class="signatory-name">{{ $notedName }}</div>
-                                <div class="signatory-meta">{{ $notedDesc ? $notedDesc.' • Globaltronics' : '' }}</div>
-                            </td>
-                            <td>
-                                <div class="signatory-space"></div>
-                                <div class="signatory-line"></div>
-                                <div class="signatory-name">{{ $preAppName }}</div>
-                                <div class="signatory-meta">{{ $preAppName ? ($preAppDesc ? $preAppDesc.' • Globaltronics' : 'PMO • Globaltronics') : '' }}</div>
-                            </td>
-                            <td>
-                                <div class="signatory-space"></div>
-                                <div class="signatory-line"></div>
-                                <div class="signatory-name">{{ $appName }}</div>
-                                <div class="signatory-meta">
-                                    @if ($first->verified_at)
-                                        Cleared: {{ $first->verified_at->format('M d, Y • h:i A') }}
-                                    @else
-                                        Chief of Services Officer • Globaltronics
-                                    @endif
-                                </div>
-                                @if ($first->verification_notes)
-                                    <div class="signatory-notes">
-                                        "{{ $first->verification_notes }}"
-                                    </div>
-                                @endif
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Footer Document Metadata -->
-            <div class="doc-footer">
-                <span>GLOBALTRONICS ICS • OFFICIAL WAREHOUSE &amp; LOGISTICS MANAGEMENT SYSTEM</span>
-                <span>GENERATED: {{ now()->format('Y-m-d H:i:s') }} • PAGE 1 OF 1</span>
-            </div>
+            <table class="official-signatures">
+                <thead>
+                    <tr>
+                        <th>Prepared By</th>
+                        <th>Pre-Approved By</th>
+                        <th>Approved By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ $prepName ?: '—' }}</td>
+                        <td>{{ $preAppName ?: '—' }}</td>
+                        <td>{{ $appName ?: '—' }}</td>
+                    </tr>
+                </tbody>
+            </table>
 
         </div>
     </div>
