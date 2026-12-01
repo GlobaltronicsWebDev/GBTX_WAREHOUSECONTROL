@@ -164,6 +164,9 @@ class DeliveryReceiptTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('admin.delivery-receipts.create'))
             ->assertOk()->assertSee('DR to Client')->assertSee('DR Internal')
             ->assertSee('Add Product')->assertSee('Search product')->assertSee($item->item_description)
+            ->assertSee('id="receipt-product-results"', false)
+            ->assertSee('No products added yet')
+            ->assertDontSee('data-receipt-item', false)
             ->assertDontSee('name="received_by"', false);
     }
 

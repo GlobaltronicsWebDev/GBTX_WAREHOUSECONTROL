@@ -72,7 +72,7 @@ class DeliveryReceiptController extends Controller
                 ->whereNotNull('warehouse_location_id')->orderBy('item_description')->get(),
             'lines' => old('lines', $receipt->exists
                 ? $receipt->lines->toArray()
-                : [['inventory_item_id' => '', 'quantity' => '', 'model_serial' => '']]),
+                : []),
         ]);
     }
 
