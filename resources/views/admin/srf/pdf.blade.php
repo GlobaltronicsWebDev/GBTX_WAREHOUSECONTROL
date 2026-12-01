@@ -623,9 +623,9 @@
             @php
                 $dept = strtoupper($first->department ?? 'SALES');
                 [$prepName, $preAppName, $appName] = match ($dept) {
-                    'IT' => ['Stephanie Refe', 'Teddy Bajeta', 'Macy Guido Lee'],
-                    'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
-                    'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+                    'IT' => ['Stephanie Refe', 'Paz Liquigan', 'Macy Guido Lee'],
+                    'SALES' => ['Anne Libo-on', 'Paz Liquigan', 'Macy Guido Lee'],
+                    'PURCHASING' => ['Darriane Imperial', 'Paz Liquigan', 'Macy Guido Lee'],
                     default => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
                 };
             @endphp

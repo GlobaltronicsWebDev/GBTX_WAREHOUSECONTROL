@@ -861,9 +861,9 @@ class AdminDashboardTest extends TestCase
 
         $expectedSignatories = [
             'TECHNICAL' => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
-            'IT' => ['Stephanie Refe', 'Teddy Bajeta', 'Macy Guido Lee'],
-            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
-            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'IT' => ['Stephanie Refe', 'Paz Liquigan', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Paz Liquigan', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Paz Liquigan', 'Macy Guido Lee'],
         ];
 
         foreach ($expectedSignatories as $department => [$preparedBy, $preApprovedBy, $approvedBy]) {
@@ -1394,7 +1394,7 @@ class AdminDashboardTest extends TestCase
             'department' => 'SALES',
             'prepared_by' => 'Anne Libo-on',
             'noted_by' => 'Bernadette Federez',
-            'pre_approved_by' => 'Teddy Bajeta',
+            'pre_approved_by' => 'Paz Liquigan',
             'approved_by' => 'Macy Guido Lee',
             'items' => [[
                 'item_model' => 'DISPLAY-DEMO-1',
@@ -1415,7 +1415,7 @@ class AdminDashboardTest extends TestCase
         $pdfResponse = $this->actingAs($user)->get(route('admin.srf.pdf', urlencode('2026 - 2000')));
         $pdfResponse->assertOk();
         $pdfResponse->assertSee('Anne Libo-on');
-        $pdfResponse->assertSee('Teddy Bajeta');
+        $pdfResponse->assertSee('Paz Liquigan');
         $pdfResponse->assertSee('Macy Guido Lee');
         $pdfResponse->assertSee('DISPLAY-DEMO-1');
     }
@@ -1433,7 +1433,7 @@ class AdminDashboardTest extends TestCase
             'department' => 'IT',
             'prepared_by' => 'Stephanie Refe',
             'noted_by' => 'Paz Liquigan',
-            'pre_approved_by' => 'Teddy Bajeta',
+            'pre_approved_by' => 'Paz Liquigan',
             'approved_by' => 'Macy Guido Lee',
             'items' => [[
                 'item_model' => 'NETWORK-TEST-UNIT',
