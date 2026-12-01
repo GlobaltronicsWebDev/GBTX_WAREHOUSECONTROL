@@ -712,6 +712,36 @@ class AdminDashboardTest extends TestCase
         $response->assertDontSee('5 OPERATIONAL WORKFLOW MODULES', false);
     }
 
+    public function test_recent_srf_transactions_include_status_filters_and_rows(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        foreach (['approved', 'declined'] as $status) {
+            SrfRequisition::create([
+                'srf_number' => 'SRF-'.$status,
+                'sso_number' => 'SSO-'.$status,
+                'project_name' => strtoupper($status).' Project',
+                'item_model' => strtoupper($status).'-ITEM',
+                'quantity' => 1,
+                'stock_status' => 'not_tracked',
+                'status' => $status,
+                'prepared_by' => 'Ariel Moro',
+                'user_id' => $user->id,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('data-srf-filter="approved"', false)
+            ->assertSee('data-srf-filter="declined"', false)
+            ->assertSee('data-srf-status="approved"', false)
+            ->assertSee('data-srf-status="declined"', false)
+            ->assertSee('SRF-approved')
+            ->assertSee('SRF-declined');
+    }
+
     public function test_dashboard_does_not_render_sop_workflow_engine(): void
     {
         $user = User::factory()->create();

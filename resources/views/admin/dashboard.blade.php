@@ -15,6 +15,13 @@
         $visibleSrfCount = $user->canViewWarehouseOperations() || $user->isItAdmin()
             ? $srfTotalCount
             : $userSrfCount;
+        $recentSrfStatusCounts = [
+            'all' => $groupedSrfRequisitions->count(),
+            'approved' => $groupedSrfRequisitions->filter(fn ($items) => in_array($items->first()?->status, ['approved', 'completed', 'verified']))->count(),
+            'declined' => $groupedSrfRequisitions->filter(fn ($items) => in_array($items->first()?->status, ['declined', 'rejected']))->count(),
+            'pending' => $groupedSrfRequisitions->filter(fn ($items) => in_array($items->first()?->status, ['pending', 'for_approval']))->count(),
+            'on_hold' => $groupedSrfRequisitions->filter(fn ($items) => $items->first()?->status === 'on_hold')->count(),
+        ];
     @endphp
 
     <div class="space-y-4 px-3 py-4 sm:px-5">
@@ -136,12 +143,18 @@
 
         <section class="min-w-0">
             <section class="min-w-0 border border-[#E5E7EB] bg-white" aria-labelledby="transactionsHeading">
-                <div class="flex flex-col gap-1 border-b border-[#E5E7EB] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-2 border-b border-[#E5E7EB] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 id="transactionsHeading" class="text-[13px] font-semibold text-slate-800">Recent SRF Transactions</h2>
                         <p class="text-[10px] text-slate-500">Showing current Stock Requisition Forms from the application database.</p>
                     </div>
-                    <span class="w-fit border border-[#E5E7EB] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-slate-500">Live SRF records</span>
+                    <div class="flex flex-wrap items-center gap-1" aria-label="Filter SRF transactions by status">
+                        @foreach (['all' => 'All', 'approved' => 'Approved', 'declined' => 'Declined', 'pending' => 'Pending', 'on_hold' => 'On Hold'] as $filter => $label)
+                            <button type="button" data-srf-filter="{{ $filter }}" aria-pressed="{{ $filter === 'all' ? 'true' : 'false' }}" class="border border-[#E5E7EB] px-2 py-1 text-[9px] font-medium {{ $filter === 'all' ? 'bg-[#EAECEF] text-slate-900' : 'bg-white text-slate-500 hover:bg-[#F8F9FA]' }}">
+                                {{ $label }} {{ $recentSrfStatusCounts[$filter] }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -159,7 +172,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#E5E7EB]">
-                            @forelse ($groupedSrfRequisitions->take(4) as $srfNumber => $items)
+                            @forelse ($groupedSrfRequisitions as $srfNumber => $items)
                                 @php
                                     $first = $items->first();
                                     $statusLabel = match ($first->status) {
@@ -168,9 +181,21 @@
                                         'declined', 'rejected' => 'Declined',
                                         default => 'Pending',
                                     };
+                                    $statusFilter = match ($first->status) {
+                                        'approved', 'completed', 'verified' => 'approved',
+                                        'on_hold' => 'on_hold',
+                                        'declined', 'rejected' => 'declined',
+                                        default => 'pending',
+                                    };
+                                    $statusClasses = match ($statusFilter) {
+                                        'approved' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                                        'declined' => 'border-rose-200 bg-rose-50 text-rose-700',
+                                        'on_hold' => 'border-amber-200 bg-amber-50 text-amber-700',
+                                        default => 'border-blue-200 bg-blue-50 text-blue-700',
+                                    };
                                     $timestamp = $first->created_at?->format('Y-m-d H:i:s') ?? '';
                                 @endphp
-                                <tr class="h-9 text-slate-700" data-sort-ref="{{ $srfNumber }}" data-sort-module="SRF" data-sort-project="{{ $first->project_name }}" data-sort-item="{{ $first->item_model }}" data-sort-qty="{{ (int) $first->quantity }}" data-sort-status="{{ $statusLabel }}" data-sort-timestamp="{{ $timestamp }}">
+                                <tr class="h-9 text-slate-700" data-srf-status="{{ $statusFilter }}" data-sort-ref="{{ $srfNumber }}" data-sort-module="SRF" data-sort-project="{{ $first->project_name }}" data-sort-item="{{ $first->item_model }}" data-sort-qty="{{ (int) $first->quantity }}" data-sort-status="{{ $statusLabel }}" data-sort-timestamp="{{ $timestamp }}">
                                     <td class="px-3"><input type="checkbox" aria-label="Select SRF {{ $srfNumber }}" class="h-3.5 w-3.5 accent-[#2563EB]"></td>
                                     <td class="whitespace-nowrap px-2 font-mono text-[10px] tabular-nums">{{ $srfNumber }}</td>
                                     <td class="px-2">SRF <span class="border border-[#E5E7EB] px-1 text-[9px] text-slate-500">LIVE</span></td>
@@ -179,7 +204,7 @@
                                     <td class="whitespace-nowrap px-2 text-right tabular-nums">{{ number_format($first->quantity) }} {{ $first->uom ?: 'PCS' }}</td>
                                     <td class="px-2 py-1.5">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="whitespace-nowrap border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 py-0.5 text-[10px]">{{ $statusLabel }}</span>
+                                            <span class="whitespace-nowrap border px-1.5 py-0.5 text-[10px] {{ $statusClasses }}">{{ $statusLabel }}</span>
                                             @if ($canApproveSrf && in_array($first->status, ['pending', 'for_approval']))
                                                 <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $first) }}">
                                                     @csrf
@@ -206,6 +231,9 @@
                                     <td colspan="8" class="px-3 py-6 text-center text-[11px] text-slate-500">No live SRF records are available.</td>
                                 </tr>
                             @endforelse
+                            <tr id="srfNoFilterResults" hidden>
+                                <td colspan="8" class="px-3 py-6 text-center text-[11px] text-slate-500">No SRF records match this status.</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -449,6 +477,36 @@
 
 @push('scripts')
     <script>
+        const srfFilterButtons = document.querySelectorAll('[data-srf-filter]');
+        const srfRows = document.querySelectorAll('#transactionsTable tbody tr[data-srf-status]');
+        const noSrfFilterResults = document.getElementById('srfNoFilterResults');
+
+        srfFilterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const selectedFilter = button.dataset.srfFilter;
+                let visibleCount = 0;
+
+                srfFilterButtons.forEach((filterButton) => {
+                    const selected = filterButton === button;
+                    filterButton.setAttribute('aria-pressed', String(selected));
+                    filterButton.classList.toggle('bg-[#EAECEF]', selected);
+                    filterButton.classList.toggle('text-slate-900', selected);
+                    filterButton.classList.toggle('bg-white', !selected);
+                    filterButton.classList.toggle('text-slate-500', !selected);
+                });
+
+                srfRows.forEach((row) => {
+                    const visible = selectedFilter === 'all' || row.dataset.srfStatus === selectedFilter;
+                    row.hidden = !visible;
+                    visibleCount += Number(visible);
+                });
+
+                if (noSrfFilterResults) {
+                    noSrfFilterResults.hidden = visibleCount > 0;
+                }
+            });
+        });
+
         document.querySelectorAll('[data-sort-key]').forEach((button) => {
             button.addEventListener('click', () => {
                 const tableBody = document.querySelector('#transactionsTable tbody');
