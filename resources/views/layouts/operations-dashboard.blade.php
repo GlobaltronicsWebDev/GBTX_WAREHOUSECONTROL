@@ -205,12 +205,19 @@
                         <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Payment Requests</button>
                     </div>
 
-                    <a href="{{ route('admin.srf.approved') }}" class="sidebar-nav-button flex h-8 items-center gap-2.5 rounded-sm px-2 {{ request()->routeIs('admin.srf.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" @if (request()->routeIs('admin.srf.*')) aria-current="page" @endif>
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.srf.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="approvalsMenu" aria-expanded="{{ request()->routeIs('admin.srf.*') ? 'true' : 'false' }}" aria-controls="approvalsMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16.5 9"/>
                         </svg>
-                        <span class="sidebar-copy">Approvals</span>
-                    </a>
+                        <span class="sidebar-copy flex-1">Approvals</span>
+                        <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
+                    </button>
+                    <div id="approvalsMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.srf.*') ? '' : 'hidden' }}">
+                        <a href="{{ route('admin.srf.approved') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.srf.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.srf.*')) aria-current="page" @endif>Approved SRFs</a>
+                        @if (Auth::user()->email === 'ariel.moro@globaltronics.net')
+                            <button type="button" onclick="openSrfFromNavigation(this)" data-srf-create-url="{{ route('admin.dashboard', ['open_srf' => 1]) }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Create SRF</button>
+                        @endif
+                    </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="masterDataMenu" aria-expanded="false" aria-controls="masterDataMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -412,6 +419,15 @@
     @yield('modals')
 
     <script>
+        const openSrfFromNavigation = (button) => {
+            if (typeof window.openInstallationSrfModal === 'function') {
+                window.openInstallationSrfModal();
+                return;
+            }
+
+            window.location.assign(button.dataset.srfCreateUrl);
+        };
+
         document.addEventListener('wheel', (event) => {
             if (event.ctrlKey || event.metaKey) {
                 event.preventDefault();
@@ -575,6 +591,21 @@
 
         updateClock();
         window.setInterval(updateClock, 1000);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const url = new URL(window.location.href);
+
+            if (url.searchParams.get('open_srf') !== '1') {
+                return;
+            }
+
+            url.searchParams.delete('open_srf');
+            window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+
+            if (typeof window.openInstallationSrfModal === 'function') {
+                window.openInstallationSrfModal();
+            }
+        });
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {

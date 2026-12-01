@@ -743,6 +743,33 @@ class AdminDashboardTest extends TestCase
         $response->assertSessionHasErrors('error');
     }
 
+    public function test_only_ariel_moro_sees_create_srf_under_approvals(): void
+    {
+        $technicalRole = Role::where('slug', 'technical')->first();
+
+        $ariel = User::factory()->create([
+            'name' => 'Ariel Moro',
+            'email' => 'ariel.moro@globaltronics.net',
+        ]);
+        $ariel->roles()->attach($technicalRole);
+
+        $otherTechnical = User::factory()->create([
+            'email' => 'technical.user@globaltronics.net',
+        ]);
+        $otherTechnical->roles()->attach($technicalRole);
+
+        $this->actingAs($ariel)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Create SRF')
+            ->assertSee('data-srf-create-url=', false);
+
+        $this->actingAs($otherTechnical)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Create SRF');
+    }
+
     public function test_technical_user_can_submit_installation_srf_requisition(): void
     {
         $techUser = User::factory()->create();
