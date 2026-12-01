@@ -18,7 +18,7 @@ class RoleController extends Controller
      */
     public function index(Request $request): View
     {
-        $user = Auth::user()->load('roles');
+        $user = User::with('roles')->findOrFail(Auth::id());
         $activeTab = 'roles';
 
         $usersQuery = User::with('roles')->latest();
