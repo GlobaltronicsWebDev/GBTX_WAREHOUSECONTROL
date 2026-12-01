@@ -197,7 +197,11 @@
                                 @endphp
                                 <tr class="h-9 text-slate-700" data-srf-status="{{ $statusFilter }}" data-sort-ref="{{ $srfNumber }}" data-sort-module="SRF" data-sort-project="{{ $first->project_name }}" data-sort-item="{{ $first->item_model }}" data-sort-qty="{{ (int) $first->quantity }}" data-sort-status="{{ $statusLabel }}" data-sort-timestamp="{{ $timestamp }}">
                                     <td class="px-3"><input type="checkbox" aria-label="Select SRF {{ $srfNumber }}" class="h-3.5 w-3.5 accent-[#2563EB]"></td>
-                                    <td class="whitespace-nowrap px-2 font-mono text-[10px] tabular-nums">{{ $srfNumber }}</td>
+                                    <td class="whitespace-nowrap px-2 font-mono text-[10px] tabular-nums">
+                                        <a href="{{ route('admin.srf.pdf', urlencode($srfNumber)) }}" target="_blank" class="font-medium text-[#2563EB] hover:underline" title="Preview SRF {{ $srfNumber }}">
+                                            {{ $srfNumber }}
+                                        </a>
+                                    </td>
                                     <td class="px-2">SRF <span class="border border-[#E5E7EB] px-1 text-[9px] text-slate-500">LIVE</span></td>
                                     <td class="max-w-32 truncate px-2">{{ $first->client ?: $first->project_name }}</td>
                                     <td class="max-w-48 truncate px-2">{{ $first->item_model }}@if ($items->count() > 1)<span class="text-slate-400"> +{{ $items->count() - 1 }} more</span>@endif</td>

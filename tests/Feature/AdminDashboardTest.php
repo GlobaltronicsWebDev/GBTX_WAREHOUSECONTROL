@@ -739,7 +739,9 @@ class AdminDashboardTest extends TestCase
             ->assertSee('data-srf-status="approved"', false)
             ->assertSee('data-srf-status="declined"', false)
             ->assertSee('SRF-approved')
-            ->assertSee('SRF-declined');
+            ->assertSee('SRF-declined')
+            ->assertSee(route('admin.srf.pdf', urlencode('SRF-approved')), false)
+            ->assertSee(route('admin.srf.pdf', urlencode('SRF-declined')), false);
     }
 
     public function test_dashboard_does_not_render_sop_workflow_engine(): void
