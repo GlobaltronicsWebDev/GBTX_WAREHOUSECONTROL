@@ -74,7 +74,11 @@ class DashboardController extends Controller
         $user = Auth::user();
         $srfQuery = SrfRequisition::query();
 
-        if (! $user->canViewWarehouseOperations() && ! $user->isItAdmin()) {
+        $canViewWarehouseOperations = $user instanceof User && $user->roles()
+            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
+            ->exists();
+
+        if (! $canViewWarehouseOperations) {
             $srfQuery->where('user_id', $user->id);
         }
 
@@ -97,7 +101,11 @@ class DashboardController extends Controller
         $user = Auth::user();
         $query = SrfRequisition::query();
 
-        if (! $user->canViewWarehouseOperations() && ! $user->isItAdmin()) {
+        $canViewWarehouseOperations = $user instanceof User && $user->roles()
+            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
+            ->exists();
+
+        if (! $canViewWarehouseOperations) {
             $query->where('user_id', $user->id);
         }
 
