@@ -58,6 +58,12 @@ class AppServiceProvider extends ServiceProvider
                     })
                         ->where('is_read', false)
                         ->count();
+                    $unreadSrfCount = TransactionNotification::where(function ($q) use ($userId) {
+                        $q->whereNull('user_id')->orWhere('user_id', $userId);
+                    })
+                        ->where('type', 'like', 'srf_%')
+                        ->where('is_read', false)
+                        ->count();
 
                     $threshold = now()->subMinutes(5)->timestamp;
                     $onlineUsersCount = max(1, (int) DB::table('sessions')
@@ -69,12 +75,14 @@ class AppServiceProvider extends ServiceProvider
                     $view->with([
                         'headerNotifications' => $notifications,
                         'unreadNotificationCount' => $unreadCount,
+                        'unreadSrfNotificationCount' => $unreadSrfCount,
                         'onlineUsersCount' => $onlineUsersCount,
                     ]);
                 } catch (\Throwable $e) {
                     $view->with([
                         'headerNotifications' => collect(),
                         'unreadNotificationCount' => 0,
+                        'unreadSrfNotificationCount' => 0,
                         'onlineUsersCount' => 1,
                     ]);
                 }
@@ -82,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
                 $view->with([
                     'headerNotifications' => collect(),
                     'unreadNotificationCount' => 0,
+                    'unreadSrfNotificationCount' => 0,
                     'onlineUsersCount' => 0,
                 ]);
             }

@@ -210,6 +210,9 @@
                             <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16.5 9"/>
                         </svg>
                         <span class="sidebar-copy flex-1">Approvals</span>
+                        @if (($unreadSrfNotificationCount ?? 0) > 0)
+                            <span class="sidebar-copy min-w-4 rounded-full bg-[#2563EB] px-1 text-center text-[9px] font-semibold leading-4 text-white">{{ min($unreadSrfNotificationCount, 99) }}</span>
+                        @endif
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
                     <div id="approvalsMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.srf.*') ? '' : 'hidden' }}">

@@ -17,6 +17,11 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private const SRF_NOTIFICATION_RECIPIENT_EMAILS = [
+        'joshua.labios@globaltronics.net',
+        'ariel.moro@globaltronics.net',
+    ];
+
     public function index(): View
     {
         $srfRequisitions = SrfRequisition::with(['requester', 'verifier'])->latest()->get();
@@ -243,12 +248,12 @@ class DashboardController extends Controller
             }
         });
 
-        TransactionNotification::log(
+        $this->notifySrfRecipients(
             title: 'Stock Requisition Form (SRF) Submitted',
             message: "{$validated['prepared_by']} submitted SRF #{$validated['srf_number']} with ".count($validated['items'])." item(s) for '{$validated['project_name']}'.",
             type: 'srf_submitted',
             referenceId: $validated['srf_number'],
-            actor: $request->user()
+            actor: $request->user(),
         );
 
         return redirect()->route('admin.dashboard')->with('status', "SRF #{$validated['srf_number']} submitted for warehouse review.");
@@ -282,12 +287,12 @@ class DashboardController extends Controller
         }
 
         $decisionLabel = str_replace('_', ' ', strtoupper($decision));
-        TransactionNotification::log(
+        $this->notifySrfRecipients(
             title: "SRF {$decisionLabel} by Warehouse",
             message: "Warehouse team member {$user->name} marked SRF #{$srf->srf_number} {$decisionLabel}.",
             type: 'srf_'.$decision,
             referenceId: $srf->srf_number,
-            actor: $user
+            actor: $user,
         );
 
         return redirect()->route('admin.dashboard')
@@ -314,5 +319,28 @@ class DashboardController extends Controller
         })->update(['is_read' => true]);
 
         return back()->with('status', 'All notifications marked as read.');
+    }
+
+    private function notifySrfRecipients(
+        string $title,
+        string $message,
+        string $type,
+        string $referenceId,
+        User $actor,
+    ): void {
+        $recipients = User::query()
+            ->whereIn('email', self::SRF_NOTIFICATION_RECIPIENT_EMAILS)
+            ->get();
+
+        foreach ($recipients as $recipient) {
+            TransactionNotification::log(
+                title: $title,
+                message: $message,
+                type: $type,
+                referenceId: $referenceId,
+                actor: $actor,
+                targetUserId: $recipient->id,
+            );
+        }
     }
 }

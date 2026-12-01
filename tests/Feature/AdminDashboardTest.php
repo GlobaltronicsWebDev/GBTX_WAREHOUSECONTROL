@@ -807,6 +807,61 @@ class AdminDashboardTest extends TestCase
         ]);
     }
 
+    public function test_joshua_and_ariel_receive_srf_request_and_decision_notifications(): void
+    {
+        $joshua = User::factory()->create([
+            'name' => 'Joshua Labios',
+            'email' => 'joshua.labios@globaltronics.net',
+        ]);
+        $joshua->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $ariel = User::factory()->create([
+            'name' => 'Ariel Moro',
+            'email' => 'ariel.moro@globaltronics.net',
+        ]);
+        $ariel->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($ariel)->post(route('admin.operations.installation.srf'), [
+            'project_name' => 'SRF Notification Project',
+            'srf_number' => 'SRF-NOTIFY-001',
+            'items' => [[
+                'item_model' => 'NOTIFICATION-PANEL',
+                'quantity' => 1,
+                'uom' => 'PCS',
+            ]],
+            'prepared_by' => 'Ariel Moro',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        foreach ([$joshua, $ariel] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id,
+                'type' => 'srf_submitted',
+                'reference_id' => 'SRF-NOTIFY-001',
+                'is_read' => false,
+            ]);
+        }
+
+        $srf = SrfRequisition::where('srf_number', 'SRF-NOTIFY-001')->firstOrFail();
+
+        $this->actingAs($joshua)->post(route('admin.operations.installation.srf.verify', $srf), [
+            'decision' => 'approved',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        foreach ([$joshua, $ariel] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id,
+                'type' => 'srf_approved',
+                'reference_id' => 'SRF-NOTIFY-001',
+                'is_read' => false,
+            ]);
+        }
+
+        $this->assertDatabaseMissing('transaction_notifications', [
+            'user_id' => null,
+            'reference_id' => 'SRF-NOTIFY-001',
+        ]);
+    }
+
     public function test_auto_generated_srf_number_starts_at_2026_0957(): void
     {
         $techUser = User::factory()->create();
