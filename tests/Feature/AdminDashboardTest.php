@@ -807,6 +807,20 @@ class AdminDashboardTest extends TestCase
         ]);
     }
 
+    public function test_srf_creation_form_uses_compact_requested_items_list(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($techUser)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Add to requested items')
+            ->assertSee('id="srfItems"', false)
+            ->assertSee('0 items added')
+            ->assertDontSee('items[0][item_model]', false);
+    }
+
     public function test_joshua_and_ariel_receive_srf_request_and_decision_notifications(): void
     {
         $joshua = User::factory()->create([

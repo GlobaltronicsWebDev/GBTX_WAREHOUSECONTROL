@@ -254,17 +254,37 @@
                     <div>
                         <div class="mb-2 flex items-center justify-between border-b border-[#E5E7EB] pb-2">
                             <h3 class="text-[12px] font-semibold text-slate-800">Requested items</h3>
-                            <button type="button" onclick="addSrfItem()" class="border border-[#E5E7EB] px-2 py-1 text-[11px] text-slate-700 hover:bg-[#F8F9FA]">Add item</button>
+                            <span id="srfItemCount" class="text-[10px] text-slate-500">0 items added</span>
                         </div>
-                        <div id="srfItems" class="space-y-2">
-                            <div class="grid gap-2 border border-[#E5E7EB] p-2 sm:grid-cols-2 lg:grid-cols-6">
-                                <input name="items[0][item_model]" placeholder="Model / item name" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-2" required>
-                                <input name="items[0][item_manufacturer]" placeholder="Manufacturer" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                                <input name="items[0][item_category]" placeholder="Category" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                                <input name="items[0][quantity]" type="number" min="1" value="1" placeholder="Qty" class="tabular-nums h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
-                                <input name="items[0][uom]" value="PCS" placeholder="UOM" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                                <textarea name="items[0][item_description]" placeholder="Item description" class="min-h-8 border border-[#E5E7EB] px-2 py-1 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-3"></textarea>
-                                <input name="items[0][remarks]" placeholder="Remarks" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-3">
+
+                        <div id="srfItemEntry" class="grid gap-2 border border-[#E5E7EB] bg-[#F8F9FA] p-2 sm:grid-cols-2 lg:grid-cols-12">
+                            <input id="srfItemModel" placeholder="Model / item name" aria-label="Model or item name" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-3">
+                            <input id="srfItemManufacturer" placeholder="Manufacturer" aria-label="Manufacturer" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-2">
+                            <input id="srfItemCategory" placeholder="Category" aria-label="Item category" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-2">
+                            <input id="srfItemQuantity" type="number" min="1" value="1" placeholder="Qty" aria-label="Quantity" class="tabular-nums h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-1">
+                            <input id="srfItemUom" value="PCS" placeholder="UOM" aria-label="Unit of measure" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-1">
+                            <button type="button" onclick="addSrfItem()" class="h-8 bg-[#2563EB] px-3 text-[11px] font-medium text-white hover:bg-blue-700 lg:col-span-3">Add to requested items</button>
+                            <input id="srfItemDescription" placeholder="Item description" aria-label="Item description" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-7">
+                            <input id="srfItemRemarks" placeholder="Remarks / purpose" aria-label="Remarks or purpose" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-5">
+                        </div>
+
+                        <p id="srfItemError" role="alert" class="mt-2 hidden text-[10px] font-medium text-rose-600"></p>
+
+                        <div class="mt-2 overflow-x-auto border border-[#E5E7EB]">
+                            <table class="w-full min-w-175 border-collapse text-left text-[11px]">
+                                <thead class="h-8 bg-[#F8F9FA] text-[10px] font-medium text-slate-500">
+                                    <tr>
+                                        <th class="px-2">Item / Description</th>
+                                        <th class="px-2">Manufacturer / Category</th>
+                                        <th class="px-2 text-right">Qty</th>
+                                        <th class="px-2">Remarks</th>
+                                        <th class="w-14 px-2 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="srfItems" class="divide-y divide-[#E5E7EB]"></tbody>
+                            </table>
+                            <div id="srfItemsEmpty" class="border-t border-[#E5E7EB] px-3 py-6 text-center text-[11px] text-slate-400">
+                                No items added yet. Enter an item above and select “Add to requested items”.
                             </div>
                         </div>
                     </div>
@@ -273,13 +293,13 @@
                     </label>
                     <div class="flex justify-end gap-2 border-t border-[#E5E7EB] pt-3">
                         <button type="button" onclick="closeInstallationSrfModal()" class="h-8 border border-[#E5E7EB] px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">Cancel</button>
-                        <button type="submit" class="h-8 bg-[#2563EB] px-3 text-[12px] font-medium text-white hover:bg-blue-700">Submit SRF</button>
+                        <button id="submitSrfButton" type="submit" disabled class="h-8 bg-[#2563EB] px-3 text-[12px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300">Submit SRF</button>
                     </div>
                 </form>
             </div>
         </div>
         <script>
-            let srfItemIndex = 1;
+            let srfItemIndex = 0;
 
             function openInstallationSrfModal() {
                 document.getElementById('installationSrfModal')?.classList.replace('hidden', 'flex');
@@ -292,20 +312,93 @@
             }
 
             function addSrfItem() {
+                const fields = {
+                    item_model: document.getElementById('srfItemModel'),
+                    item_manufacturer: document.getElementById('srfItemManufacturer'),
+                    item_category: document.getElementById('srfItemCategory'),
+                    quantity: document.getElementById('srfItemQuantity'),
+                    uom: document.getElementById('srfItemUom'),
+                    item_description: document.getElementById('srfItemDescription'),
+                    remarks: document.getElementById('srfItemRemarks'),
+                };
+                const error = document.getElementById('srfItemError');
+                const model = fields.item_model.value.trim();
+                const quantity = Number(fields.quantity.value);
+
+                if (!model || !Number.isInteger(quantity) || quantity < 1) {
+                    error.textContent = 'Enter an item name and a valid quantity before adding it.';
+                    error.classList.remove('hidden');
+                    fields.item_model.focus();
+                    return;
+                }
+
+                error.classList.add('hidden');
                 const index = srfItemIndex++;
-                const row = document.createElement('div');
-                row.className = 'grid gap-2 border border-[#E5E7EB] p-2 sm:grid-cols-2 lg:grid-cols-6';
-                row.innerHTML = `
-                    <input name="items[${index}][item_model]" placeholder="Model / item name" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-2" required>
-                    <input name="items[${index}][item_manufacturer]" placeholder="Manufacturer" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                    <input name="items[${index}][item_category]" placeholder="Category" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                    <input name="items[${index}][quantity]" type="number" min="1" value="1" placeholder="Qty" class="tabular-nums h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
-                    <input name="items[${index}][uom]" value="PCS" placeholder="UOM" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
-                    <textarea name="items[${index}][item_description]" placeholder="Item description" class="min-h-8 border border-[#E5E7EB] px-2 py-1 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-3"></textarea>
-                    <input name="items[${index}][remarks]" placeholder="Remarks" class="h-8 border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB] sm:col-span-2 lg:col-span-3">
-                    <button type="button" onclick="this.parentElement.remove()" class="text-left text-[11px] text-slate-500 underline lg:col-span-6">Remove item</button>
-                `;
-                document.getElementById('srfItems')?.appendChild(row);
+                const row = document.createElement('tr');
+                row.className = 'align-top';
+
+                const itemCell = row.insertCell();
+                itemCell.className = 'px-2 py-2';
+                const itemName = document.createElement('span');
+                itemName.className = 'block font-medium text-slate-800';
+                itemName.textContent = model;
+                itemCell.appendChild(itemName);
+                if (fields.item_description.value.trim()) {
+                    const description = document.createElement('span');
+                    description.className = 'mt-0.5 block text-[10px] text-slate-500';
+                    description.textContent = fields.item_description.value.trim();
+                    itemCell.appendChild(description);
+                }
+
+                const detailCell = row.insertCell();
+                detailCell.className = 'px-2 py-2 text-slate-600';
+                detailCell.textContent = [fields.item_manufacturer.value.trim(), fields.item_category.value.trim()].filter(Boolean).join(' · ') || '—';
+
+                const quantityCell = row.insertCell();
+                quantityCell.className = 'whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums';
+                quantityCell.textContent = `${quantity} ${fields.uom.value.trim() || 'PCS'}`;
+
+                const remarksCell = row.insertCell();
+                remarksCell.className = 'px-2 py-2 text-slate-600';
+                remarksCell.textContent = fields.remarks.value.trim() || '—';
+
+                const actionCell = row.insertCell();
+                actionCell.className = 'px-2 py-2 text-right';
+                const removeButton = document.createElement('button');
+                removeButton.type = 'button';
+                removeButton.className = 'text-[10px] font-medium text-rose-600 hover:underline';
+                removeButton.textContent = 'Remove';
+                removeButton.addEventListener('click', () => {
+                    row.remove();
+                    updateSrfItemState();
+                });
+                actionCell.appendChild(removeButton);
+
+                Object.entries(fields).forEach(([name, field]) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = `items[${index}][${name}]`;
+                    input.value = field.value.trim();
+                    actionCell.appendChild(input);
+                });
+
+                document.getElementById('srfItems').appendChild(row);
+                fields.item_model.value = '';
+                fields.item_manufacturer.value = '';
+                fields.item_category.value = '';
+                fields.item_description.value = '';
+                fields.remarks.value = '';
+                fields.quantity.value = '1';
+                fields.uom.value = 'PCS';
+                fields.item_model.focus();
+                updateSrfItemState();
+            }
+
+            function updateSrfItemState() {
+                const count = document.querySelectorAll('#srfItems tr').length;
+                document.getElementById('srfItemCount').textContent = `${count} ${count === 1 ? 'item' : 'items'} added`;
+                document.getElementById('srfItemsEmpty').classList.toggle('hidden', count > 0);
+                document.getElementById('submitSrfButton').disabled = count === 0;
             }
         </script>
     @endif
