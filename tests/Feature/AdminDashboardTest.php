@@ -1143,6 +1143,44 @@ class AdminDashboardTest extends TestCase
         $this->assertSame($admin->name, $srf->verified_by_name);
     }
 
+    public function test_dashboard_shows_srf_approval_actions_only_to_authorized_users(): void
+    {
+        $srf = SrfRequisition::create([
+            'srf_number' => '2026 - 1305',
+            'sso_number' => 'SSO-2026-1305',
+            'project_name' => 'Approval Queue Project',
+            'item_model' => 'PANEL-APPROVAL-UI',
+            'quantity' => 1,
+            'stock_status' => 'not_tracked',
+            'status' => 'pending',
+            'prepared_by' => 'Ariel Moro',
+            'user_id' => User::factory()->create()->id,
+        ]);
+
+        $joshua = User::factory()->create();
+        $joshua->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $this->actingAs($joshua)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Approve')
+            ->assertSee(route('admin.operations.installation.srf.verify', $srf));
+
+        $ariel = User::factory()->create();
+        $ariel->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($ariel)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee(route('admin.operations.installation.srf.verify', $srf));
+
+        $this->actingAs($ariel)
+            ->post(route('admin.operations.installation.srf.verify', $srf), [
+                'decision' => 'approved',
+            ])
+            ->assertForbidden();
+    }
+
     public function test_warehouse_admin_can_decline_srf_without_inventory_restoration(): void
     {
         $admin = User::factory()->create();

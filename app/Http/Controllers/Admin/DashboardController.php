@@ -261,7 +261,7 @@ class DashboardController extends Controller
 
     public function verifyInstallationSrf(Request $request, SrfRequisition $srf): RedirectResponse
     {
-        abort_unless($request->user()?->canManageSrf(), 403);
+        abort_unless($request->user()?->canApproveSrf(), 403);
 
         $validated = $request->validate([
             'decision' => ['nullable', 'string', 'in:approved,declined,on_hold'],

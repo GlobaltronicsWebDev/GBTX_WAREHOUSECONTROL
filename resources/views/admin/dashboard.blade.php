@@ -8,6 +8,7 @@
         $firstName = explode(' ', trim($user->name), 2)[0] ?: $user->name;
         $greeting = now()->hour < 12 ? 'Good Day' : 'Good Afternoon';
         $canReviewSrf = $user->canManageSrf();
+        $canApproveSrf = $user->canApproveSrf();
         $pendingApprovalCount = $user->canViewWarehouseOperations() || $user->isItAdmin()
             ? $srfPendingCount
             : $userSrfPendingCount;
@@ -237,9 +238,33 @@
                     @endif
                     @foreach ($pendingSrfAlerts as $pendingSrf)
                         <article class="px-3 py-2.5">
-                            <p class="text-[11px] leading-4 text-slate-700">{{ $pendingSrf->srf_number }} awaiting warehouse review</p>
-                            <p class="mt-1 text-[10px] text-slate-500">{{ $pendingSrf->project_name }} · {{ $pendingSrf->item_model }}</p>
-                            <span class="mt-1 inline-block border border-[#E5E7EB] px-1 py-0.5 text-[9px] uppercase text-slate-500">Live SRF</span>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] leading-4 text-slate-700">{{ $pendingSrf->srf_number }} awaiting warehouse review</p>
+                                    <p class="mt-1 text-[10px] text-slate-500">{{ $pendingSrf->project_name }} · {{ $pendingSrf->item_model }}</p>
+                                </div>
+                                <a href="{{ route('admin.srf.pdf', urlencode($pendingSrf->srf_number)) }}" target="_blank" class="shrink-0 text-[10px] text-[#2563EB] hover:underline">View SRF</a>
+                            </div>
+                            @if ($canApproveSrf)
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="approved">
+                                        <button type="submit" class="h-6 bg-emerald-600 px-2 text-[9px] font-medium text-white hover:bg-emerald-700">Approve</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="on_hold">
+                                        <button type="submit" class="h-6 border border-amber-200 bg-amber-50 px-2 text-[9px] font-medium text-amber-700 hover:bg-amber-100">On hold</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="declined">
+                                        <button type="submit" class="h-6 border border-rose-200 bg-rose-50 px-2 text-[9px] font-medium text-rose-700 hover:bg-rose-100">Decline</button>
+                                    </form>
+                                </div>
+                            @endif
+                            <span class="mt-2 inline-block border border-[#E5E7EB] px-1 py-0.5 text-[9px] uppercase text-slate-500">Live SRF</span>
                         </article>
                     @endforeach
 

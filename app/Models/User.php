@@ -144,6 +144,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->isItAdmin() || $this->isTechnical() || $this->canViewWarehouseOperations();
     }
 
+    public function canApproveSrf(): bool
+    {
+        return $this->isItAdmin() || $this->isWarehouseAdmin();
+    }
+
     /**
      * Get the primary role for the user.
      */
