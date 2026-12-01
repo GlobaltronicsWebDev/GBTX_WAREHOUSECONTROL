@@ -743,7 +743,7 @@ class AdminDashboardTest extends TestCase
         $response->assertSessionHasErrors('error');
     }
 
-    public function test_only_ariel_moro_sees_create_srf_under_approvals(): void
+    public function test_only_ariel_moro_sees_create_srf_action_on_approved_srf_page(): void
     {
         $technicalRole = Role::where('slug', 'technical')->first();
 
@@ -759,13 +759,13 @@ class AdminDashboardTest extends TestCase
         $otherTechnical->roles()->attach($technicalRole);
 
         $this->actingAs($ariel)
-            ->get(route('admin.dashboard'))
+            ->get(route('admin.srf.approved'))
             ->assertOk()
             ->assertSee('Create SRF')
             ->assertSee('data-srf-create-url=', false);
 
         $this->actingAs($otherTechnical)
-            ->get(route('admin.dashboard'))
+            ->get(route('admin.srf.approved'))
             ->assertOk()
             ->assertDontSee('Create SRF');
     }

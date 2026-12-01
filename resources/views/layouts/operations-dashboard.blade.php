@@ -217,9 +217,6 @@
                     </button>
                     <div id="approvalsMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.srf.*') ? '' : 'hidden' }}">
                         <a href="{{ route('admin.srf.approved') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.srf.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.srf.*')) aria-current="page" @endif>Approved SRFs</a>
-                        @if (Auth::user()->email === 'ariel.moro@globaltronics.net')
-                            <button type="button" onclick="openSrfFromNavigation(this)" data-srf-create-url="{{ route('admin.dashboard', ['open_srf' => 1]) }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Create SRF</button>
-                        @endif
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="masterDataMenu" aria-expanded="false" aria-controls="masterDataMenu">

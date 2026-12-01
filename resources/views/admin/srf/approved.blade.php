@@ -17,12 +17,22 @@
                     <p class="mt-1 max-w-3xl text-[12px] leading-5 text-slate-500">Review verified Stock Requisition Forms cleared by warehouse management.</p>
                 </div>
             </div>
-            <a href="{{ route('admin.dashboard') }}" class="inline-flex h-8 w-fit shrink-0 items-center gap-2 border border-[#E5E7EB] bg-[#F8F9FA] px-3 text-[11px] font-medium text-slate-600 hover:bg-[#EAECEF] hover:text-slate-900">
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 19 3 12l7-7M3 12h18"/>
-                </svg>
-                Dashboard
-            </a>
+            <div class="flex w-full items-center justify-end gap-2 sm:w-auto">
+                @if (Auth::user()->email === 'ariel.moro@globaltronics.net')
+                    <button type="button" onclick="openSrfFromNavigation(this)" data-srf-create-url="{{ route('admin.dashboard', ['open_srf' => 1]) }}" class="inline-flex h-8 w-fit shrink-0 items-center gap-2 bg-[#2563EB] px-3 text-[11px] font-medium text-white hover:bg-blue-700">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" d="M12 5v14M5 12h14"/>
+                        </svg>
+                        Create SRF
+                    </button>
+                @endif
+                <a href="{{ route('admin.dashboard') }}" class="inline-flex h-8 w-fit shrink-0 items-center gap-2 border border-[#E5E7EB] bg-[#F8F9FA] px-3 text-[11px] font-medium text-slate-600 hover:bg-[#EAECEF] hover:text-slate-900">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19 3 12l7-7M3 12h18"/>
+                    </svg>
+                    Dashboard
+                </a>
+            </div>
         </section>
 
         <section class="grid grid-cols-1 gap-2.5 sm:grid-cols-3" aria-label="Approved SRF metrics">
