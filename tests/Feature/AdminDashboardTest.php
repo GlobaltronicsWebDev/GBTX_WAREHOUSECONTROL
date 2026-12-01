@@ -1171,7 +1171,9 @@ class AdminDashboardTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Approve')
-            ->assertSee(route('admin.operations.installation.srf.verify', $srf));
+            ->assertSee(route('admin.operations.installation.srf.verify', $srf))
+            ->assertSee('requires approval')
+            ->assertDontSee('System Alerts &amp; Action Queue', false);
 
         $ariel = User::factory()->create();
         $ariel->roles()->attach(Role::where('slug', 'technical')->first());

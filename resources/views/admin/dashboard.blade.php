@@ -96,10 +96,6 @@
                     </button>
                 @endif
 
-                <div class="ml-auto inline-flex shrink-0 items-center border border-[#E5E7EB] text-[11px]" role="group" aria-label="Dashboard side panel">
-                    <button type="button" data-dashboard-tab="alerts" aria-pressed="true" class="bg-[#EAECEF] px-2.5 py-2 font-medium text-slate-900">Alerts</button>
-                    <button type="button" data-dashboard-tab="stats" aria-pressed="false" class="px-2.5 py-2 font-medium text-slate-500 hover:bg-[#F8F9FA]">Stats</button>
-                </div>
             </div>
         </section>
 
@@ -138,7 +134,7 @@
             </article>
         </section>
 
-        <section class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)]">
+        <section class="min-w-0">
             <section class="min-w-0 border border-[#E5E7EB] bg-white" aria-labelledby="transactionsHeading">
                 <div class="flex flex-col gap-1 border-b border-[#E5E7EB] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -181,7 +177,28 @@
                                     <td class="max-w-32 truncate px-2">{{ $first->client ?: $first->project_name }}</td>
                                     <td class="max-w-48 truncate px-2">{{ $first->item_model }}@if ($items->count() > 1)<span class="text-slate-400"> +{{ $items->count() - 1 }} more</span>@endif</td>
                                     <td class="whitespace-nowrap px-2 text-right tabular-nums">{{ number_format($first->quantity) }} {{ $first->uom ?: 'PCS' }}</td>
-                                    <td class="px-2"><span class="whitespace-nowrap border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 py-0.5 text-[10px]">{{ $statusLabel }}</span></td>
+                                    <td class="px-2 py-1.5">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="whitespace-nowrap border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 py-0.5 text-[10px]">{{ $statusLabel }}</span>
+                                            @if ($canApproveSrf && in_array($first->status, ['pending', 'for_approval']))
+                                                <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $first) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="decision" value="approved">
+                                                    <button type="submit" class="h-5 bg-emerald-600 px-1.5 text-[9px] font-medium text-white hover:bg-emerald-700">Approve</button>
+                                                </form>
+                                                <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $first) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="decision" value="on_hold">
+                                                    <button type="submit" class="h-5 border border-amber-200 bg-amber-50 px-1.5 text-[9px] font-medium text-amber-700 hover:bg-amber-100">Hold</button>
+                                                </form>
+                                                <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $first) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="decision" value="declined">
+                                                    <button type="submit" class="h-5 border border-rose-200 bg-rose-50 px-1.5 text-[9px] font-medium text-rose-700 hover:bg-rose-100">Decline</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
                                     <td class="whitespace-nowrap px-3 font-mono text-[10px] tabular-nums">{{ $first->created_at?->format('M d, H:i') ?? '—' }}</td>
                                 </tr>
                             @empty
@@ -195,125 +212,6 @@
                 <div class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-400">SRF records and notifications are loaded from the application database. Inventory, shipment, procurement, and dispatch data are not tracked.</div>
             </section>
 
-            <aside class="min-w-0 border border-[#E5E7EB] bg-white" aria-labelledby="queueHeading">
-                <div class="flex items-start justify-between gap-2 border-b border-[#E5E7EB] px-3 py-2">
-                    <div>
-                        <h2 id="queueHeading" class="text-[13px] font-semibold text-slate-800">System Alerts &amp; Action Queue</h2>
-                        <p class="text-[10px] text-slate-500">Notifications and pending SRF reviews</p>
-                    </div>
-                    @if (!empty($unreadNotificationCount) && $unreadNotificationCount > 0)
-                        <div class="flex items-center gap-2">
-                            <span class="whitespace-nowrap text-[9px] text-slate-500">{{ number_format($unreadNotificationCount) }} unread</span>
-                            <form method="POST" action="{{ route('admin.notifications.markAllRead') }}">
-                                @csrf
-                                <button type="submit" class="whitespace-nowrap text-[10px] text-slate-500 underline decoration-[#E5E7EB] underline-offset-2 hover:text-[#2563EB]">Mark all read</button>
-                            </form>
-                        </div>
-                    @endif
-                </div>
-
-                <div id="alertsPanel" data-dashboard-panel="alerts" class="divide-y divide-[#E5E7EB]">
-                    @forelse (($headerNotifications ?? collect())->take(3) as $notification)
-                        <article class="px-3 py-2.5">
-                            <div class="flex items-start justify-between gap-2">
-                                <p class="text-[11px] leading-4 text-slate-700">{{ $notification->title }}</p>
-                                <time class="shrink-0 font-mono text-[9px] tabular-nums text-slate-400">{{ $notification->created_at?->format('H:i') }}</time>
-                            </div>
-                            <p class="mt-1 text-[10px] leading-4 text-slate-500">{{ $notification->message }}</p>
-                            @if (!$notification->is_read)
-                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}" class="mt-1.5">
-                                    @csrf
-                                    <button type="submit" class="text-[10px] text-slate-500 underline decoration-[#E5E7EB] underline-offset-2 hover:text-[#2563EB]">Mark read</button>
-                                </form>
-                            @endif
-                        </article>
-                    @empty
-                    @endforelse
-
-                    @php
-                        $pendingSrfAlerts = $srfRequisitions->whereIn('status', ['pending', 'for_approval'])->unique('srf_number')->take(2);
-                    @endphp
-                    @if (($headerNotifications ?? collect())->isEmpty() && $pendingSrfAlerts->isEmpty())
-                        <p class="px-3 py-6 text-center text-[11px] text-slate-500">No live alerts or pending SRF reviews.</p>
-                    @endif
-                    @foreach ($pendingSrfAlerts as $pendingSrf)
-                        <article class="px-3 py-2.5">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="text-[11px] leading-4 text-slate-700">{{ $pendingSrf->srf_number }} awaiting warehouse review</p>
-                                    <p class="mt-1 text-[10px] text-slate-500">{{ $pendingSrf->project_name }} · {{ $pendingSrf->item_model }}</p>
-                                </div>
-                                <a href="{{ route('admin.srf.pdf', urlencode($pendingSrf->srf_number)) }}" target="_blank" class="shrink-0 text-[10px] text-[#2563EB] hover:underline">View SRF</a>
-                            </div>
-                            @if ($canApproveSrf)
-                                <div class="mt-2 flex flex-wrap gap-1.5">
-                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
-                                        @csrf
-                                        <input type="hidden" name="decision" value="approved">
-                                        <button type="submit" class="h-6 bg-emerald-600 px-2 text-[9px] font-medium text-white hover:bg-emerald-700">Approve</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
-                                        @csrf
-                                        <input type="hidden" name="decision" value="on_hold">
-                                        <button type="submit" class="h-6 border border-amber-200 bg-amber-50 px-2 text-[9px] font-medium text-amber-700 hover:bg-amber-100">On hold</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
-                                        @csrf
-                                        <input type="hidden" name="decision" value="declined">
-                                        <button type="submit" class="h-6 border border-rose-200 bg-rose-50 px-2 text-[9px] font-medium text-rose-700 hover:bg-rose-100">Decline</button>
-                                    </form>
-                                </div>
-                            @endif
-                            <span class="mt-2 inline-block border border-[#E5E7EB] px-1 py-0.5 text-[9px] uppercase text-slate-500">Live SRF</span>
-                        </article>
-                    @endforeach
-
-                </div>
-
-                <div data-dashboard-panel="stats" hidden class="divide-y divide-[#E5E7EB]" aria-label="Live application statistics">
-                    <div class="flex items-center gap-3 px-3 py-2.5">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600" aria-hidden="true">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="17" rx="2"/><path stroke-linecap="round" d="M9 4.5h6M8 10h8M8 14h8M8 18h5"/></svg>
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[10px] uppercase tracking-wide text-slate-500">Requisitions</p>
-                            <p class="font-mono text-[15px] font-semibold leading-5 tabular-nums">{{ number_format($visibleSrfCount) }}</p>
-                            <p class="text-[9px] text-slate-400">Live SRF records</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 px-3 py-2.5">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600" aria-hidden="true">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.2 11.2A2 2 0 0 0 9.2 17h8.9a2 2 0 0 0 1.9-1.4L22 9H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[10px] uppercase tracking-wide text-slate-500">Purchase Requests</p>
-                            <p class="font-mono text-[15px] font-semibold leading-5 tabular-nums">—</p>
-                            <p class="text-[9px] text-slate-400">Not tracked</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 px-3 py-2.5">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-600" aria-hidden="true">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h12v11H3zM15 11h4l3 3v4h-7z"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="18.5" cy="18.5" r="1.5"/></svg>
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[10px] uppercase tracking-wide text-slate-500">Receivings</p>
-                            <p class="font-mono text-[15px] font-semibold leading-5 tabular-nums">—</p>
-                            <p class="text-[9px] text-slate-400">Not tracked</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 px-3 py-2.5">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600" aria-hidden="true">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16 9"/></svg>
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[10px] uppercase tracking-wide text-slate-500">Deliverables</p>
-                            <p class="font-mono text-[15px] font-semibold leading-5 tabular-nums">—</p>
-                            <p class="text-[9px] text-slate-400">Not tracked</p>
-                        </div>
-                    </div>
-                    <p class="px-3 py-2 text-[10px] text-slate-400">Only SRF records are available as live requisition data.</p>
-                </div>
-            </aside>
         </section>
     </div>
 @endsection

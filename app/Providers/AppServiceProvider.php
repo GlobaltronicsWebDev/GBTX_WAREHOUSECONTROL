@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\SrfRequisition;
 use App\Models\TransactionNotification;
 use App\Models\WarehouseLocation;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -71,6 +72,14 @@ class AppServiceProvider extends ServiceProvider
                         ->latest()
                         ->take(10)
                         ->get();
+                    $pendingSrfApprovals = Auth::user()->canApproveSrf()
+                        ? SrfRequisition::whereIn('status', ['pending', 'for_approval'])
+                            ->latest()
+                            ->get()
+                            ->unique('srf_number')
+                            ->take(5)
+                            ->values()
+                        : collect();
 
                     $threshold = now()->subMinutes(5)->timestamp;
                     $onlineUsersCount = max(1, (int) DB::table('sessions')
@@ -84,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
                         'unreadNotificationCount' => $unreadCount,
                         'unreadSrfNotificationCount' => $unreadSrfCount,
                         'headerSrfNotifications' => $srfNotifications,
+                        'pendingSrfApprovals' => $pendingSrfApprovals,
                         'onlineUsersCount' => $onlineUsersCount,
                     ]);
                 } catch (\Throwable $e) {
@@ -92,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
                         'unreadNotificationCount' => 0,
                         'unreadSrfNotificationCount' => 0,
                         'headerSrfNotifications' => collect(),
+                        'pendingSrfApprovals' => collect(),
                         'onlineUsersCount' => 1,
                     ]);
                 }
@@ -101,6 +112,7 @@ class AppServiceProvider extends ServiceProvider
                     'unreadNotificationCount' => 0,
                     'unreadSrfNotificationCount' => 0,
                     'headerSrfNotifications' => collect(),
+                    'pendingSrfApprovals' => collect(),
                     'onlineUsersCount' => 0,
                 ]);
             }

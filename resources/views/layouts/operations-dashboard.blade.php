@@ -331,8 +331,8 @@
                             <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                             </svg>
-                            @if (($unreadSrfNotificationCount ?? 0) > 0)
-                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min($unreadSrfNotificationCount, 99) }}</span>
+                            @if (($unreadSrfNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count() > 0)
+                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min(($unreadSrfNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count(), 99) }}</span>
                             @endif
                         </button>
 
@@ -351,10 +351,36 @@
                             </div>
 
                             <div class="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto">
+                                @foreach (($pendingSrfApprovals ?? collect()) as $pendingSrf)
+                                    <div class="bg-amber-50/50 px-3 py-2.5">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <p class="text-[11px] font-medium text-slate-800">{{ $pendingSrf->srf_number }} requires approval</p>
+                                            <a href="{{ route('admin.srf.pdf', urlencode($pendingSrf->srf_number)) }}" target="_blank" class="shrink-0 text-[9px] font-medium text-[#2563EB] hover:underline">View SRF</a>
+                                        </div>
+                                        <p class="mt-1 truncate text-[10px] text-slate-500">{{ $pendingSrf->project_name }} · {{ $pendingSrf->item_model }}</p>
+                                        <div class="mt-2 flex gap-1.5">
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="approved">
+                                                <button type="submit" class="h-6 bg-emerald-600 px-2 text-[9px] font-medium text-white hover:bg-emerald-700">Approve</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="on_hold">
+                                                <button type="submit" class="h-6 border border-amber-200 bg-white px-2 text-[9px] font-medium text-amber-700 hover:bg-amber-100">Hold</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="declined">
+                                                <button type="submit" class="h-6 border border-rose-200 bg-white px-2 text-[9px] font-medium text-rose-700 hover:bg-rose-100">Decline</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endforeach
                                 @forelse (($headerSrfNotifications ?? collect()) as $notification)
                                     <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
                                         <div class="flex items-start justify-between gap-2">
-                                            <a href="{{ route('admin.dashboard') }}#alertsPanel" class="min-w-0 text-[11px] font-medium leading-4 text-slate-800 hover:text-[#2563EB]">{{ $notification->title }}</a>
+                                            <a href="{{ route('admin.dashboard') }}#transactionsTable" class="min-w-0 text-[11px] font-medium leading-4 text-slate-800 hover:text-[#2563EB]">{{ $notification->title }}</a>
                                             <time class="shrink-0 font-mono text-[9px] text-slate-400">{{ $notification->created_at?->diffForHumans(null, true, true) }}</time>
                                         </div>
                                         <p class="mt-1 text-[10px] leading-4 text-slate-500">{{ $notification->message }}</p>
@@ -369,10 +395,12 @@
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="px-3 py-7 text-center">
-                                        <p class="text-[11px] font-medium text-slate-700">No SRF notifications</p>
-                                        <p class="mt-1 text-[10px] text-slate-500">Requests and approval updates will appear here.</p>
-                                    </div>
+                                    @if (($pendingSrfApprovals ?? collect())->isEmpty())
+                                        <div class="px-3 py-7 text-center">
+                                            <p class="text-[11px] font-medium text-slate-700">No SRF notifications</p>
+                                            <p class="mt-1 text-[10px] text-slate-500">Requests and approval updates will appear here.</p>
+                                        </div>
+                                    @endif
                                 @endforelse
                             </div>
                         </div>
@@ -428,7 +456,7 @@
                                     <span>Settings</span>
                                 </a>
                             @endif
-                            <a href="{{ route('admin.dashboard') }}#alertsPanel" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
+                            <a href="{{ route('admin.dashboard') }}#transactionsTable" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
                                 <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                                 </svg>
