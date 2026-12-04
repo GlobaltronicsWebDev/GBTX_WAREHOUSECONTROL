@@ -25,6 +25,7 @@ class StockTransactionWriter
         try {
             return DB::transaction(function () use ($type, $validated, $createdBy, $attachment, &$attachmentPath): StockTransaction {
                 $transaction = StockTransaction::query()->create([
+                    'reference_number' => StockTransaction::generateReferenceNumber($type, $validated['transaction_date']),
                     'type' => $type,
                     'transaction_date' => $validated['transaction_date'],
                     'purchase_order_number' => $validated['purchase_order_number'] ?? null,
@@ -110,12 +111,7 @@ class StockTransactionWriter
                     throw new RuntimeException('The transaction attachment could not be stored.');
                 }
 
-                $prefix = $type === 'in' ? 'SI' : 'SO';
-                $year = substr($validated['transaction_date'], 0, 4);
-                $transaction->forceFill([
-                    'reference_number' => $prefix.'-'.$year.'-'.str_pad((string) $transaction->id, 6, '0', STR_PAD_LEFT),
-                    'attachment_path' => $attachmentPath,
-                ])->saveOrFail();
+                $transaction->forceFill(['attachment_path' => $attachmentPath])->saveOrFail();
 
                 return $transaction;
             });

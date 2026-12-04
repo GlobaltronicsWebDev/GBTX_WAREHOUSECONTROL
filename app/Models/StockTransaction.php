@@ -31,6 +31,18 @@ class StockTransaction extends Model
     }
 
     /**
+     * Generate the next reference number, e.g. SI-2026-000001 (in) or SO-2026-000001 (out).
+     */
+    public static function generateReferenceNumber(string $type, ?string $transactionDate = null): string
+    {
+        $nextId = (int) static::query()->max('id') + 1;
+        $year = $transactionDate !== null ? substr($transactionDate, 0, 4) : (string) now()->year;
+        $prefix = $type === 'in' ? 'SI' : 'SO';
+
+        return $prefix.'-'.$year.'-'.str_pad((string) $nextId, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
      * The user who recorded this transaction.
      *
      * @return BelongsTo<User, $this>
