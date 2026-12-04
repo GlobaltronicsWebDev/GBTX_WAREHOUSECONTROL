@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\StockTransaction;
@@ -66,7 +67,7 @@ class StockTransactionController extends Controller
                 Rule::exists('inventory_items', 'id')->whereNull('deleted_at'),
             ],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
-            'lines.*.unit_of_measurement' => ['required', 'string', 'max:50'],
+            'lines.*.unit_of_measurement' => ['required', Rule::in(UnitOfMeasurement::values())],
             'remarks' => ['nullable', 'string', 'max:10000'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'purchase_order_number' => ['nullable', 'string', 'max:255'],

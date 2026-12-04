@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\WarehouseLocation;
@@ -117,8 +118,9 @@ class InventoryItemController extends Controller
             ->orderBy('name')
             ->get();
         $unitOfMeasurementLocked = $item?->stockTransactionLines()->exists() ?? false;
+        $unitOfMeasurements = UnitOfMeasurement::values();
 
-        return view('admin.inventory.create', compact('warehouseLocations', 'item', 'unitOfMeasurementLocked'));
+        return view('admin.inventory.create', compact('warehouseLocations', 'item', 'unitOfMeasurementLocked', 'unitOfMeasurements'));
     }
 
     public function store(Request $request, InventoryItemValidator $validator, InventoryItemWriter $writer): RedirectResponse
