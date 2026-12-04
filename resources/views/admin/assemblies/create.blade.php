@@ -85,12 +85,14 @@
     </div>
 @endsection
 @push('scripts')
+    <template id="assembly-items-data">@json($itemOptions)</template>
+    <template id="assembly-sources-data">@json($sourceOptions)</template>
     <script>
-        const assemblyItems = @json($itemOptions).map(item => ({
+        const assemblyItems = JSON.parse(document.getElementById('assembly-items-data').content.textContent).map(item => ({
             ...item,
             search: `${item.label} ${item.sku || ''} ${item.tag || ''}`.toLocaleLowerCase(),
         }));
-        const assemblySources = @json($sourceOptions);
+        const assemblySources = JSON.parse(document.getElementById('assembly-sources-data').content.textContent);
         const assemblyParts = document.getElementById('assembly-parts');
         const partsTable = document.getElementById('assembly-parts-table');
         const emptyParts = document.getElementById('assembly-parts-empty');
