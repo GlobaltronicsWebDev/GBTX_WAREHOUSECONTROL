@@ -110,13 +110,13 @@ class StockTransactionController extends Controller
     {
         $type = $this->transactionType($request);
         abort_unless($transaction->type === $type, 404);
-        abort_unless($transaction->attachment_path !== null, 404);
-        abort_unless(Storage::disk('local')->exists($transaction->attachment_path), 404);
+        $attachmentPath = $transaction->attachment_path;
+        abort_unless(is_string($attachmentPath) && $attachmentPath !== '', 404);
 
-        return Storage::disk('local')->download(
-            $transaction->attachment_path,
-            basename($transaction->attachment_path),
-        );
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($attachmentPath), 404);
+
+        return $disk->download($attachmentPath, basename($attachmentPath));
     }
 
     public function export(Request $request): StreamedResponse
