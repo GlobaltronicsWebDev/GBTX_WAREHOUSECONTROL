@@ -336,6 +336,7 @@ class AdminDashboardTest extends TestCase
             'Out of Stock' => 0,
         ]);
         $response->assertSee('0%');
+        $response->assertSee('background: #f1f3f5', false);
         $response->assertSee('href="'.route('admin.inventory.dashboard').'#stockHealthHeading"', false);
         $response->assertDontSee('Stock figures are sample values');
     }
@@ -362,6 +363,7 @@ class AdminDashboardTest extends TestCase
             'Out of Stock' => 1,
         ]);
         $response->assertSeeInOrder(['Total Items', 'In Stock', '4</dd>', '50%</dd>', 'Low Stock', '2</dd>', '25%</dd>', 'Last Stock', '1</dd>', '12.5%</dd>', 'Out of Stock', '1</dd>', '12.5%</dd>'], false);
+        $response->assertSee('conic-gradient(#10b981 0.0000% 50.0000%, #f59e0b 50.0000% 75.0000%, #f97316 75.0000% 87.5000%, #ef4444 87.5000% 100.0000%)', false);
     }
 
     public function test_stock_health_refresh_reflects_inventory_changes(): void
@@ -374,6 +376,41 @@ class AdminDashboardTest extends TestCase
         $response = $this->get(route('admin.inventory.dashboard'));
 
         $response->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1]);
+    }
+
+    public function test_stock_health_reflects_stock_in_and_stock_out_after_refresh(): void
+    {
+        $item = InventoryItem::create([
+            'item_description' => 'Panel', 'warehouse_location_id' => WarehouseLocation::factory()->create()->id,
+            'unit_of_measurement' => 'PCS', 'available_qty' => 1, 'on_hand' => 1, 'total_on_hand' => 1,
+        ]);
+        $this->actingAs(User::factory()->create())->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 1, 'Out of Stock' => 0]);
+
+        $this->post(route('admin.stock-in.store'), [
+            'transaction_date' => '2026-12-04', 'supplier_name' => 'Supplier', 'received_by' => 'Clerk',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0]);
+
+        $this->post(route('admin.stock-out.store'), [
+            'transaction_date' => '2026-12-04', 'department_customer' => 'Test', 'released_by' => 'Clerk', 'received_by' => 'Receiver',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 2, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1]);
+    }
+
+    public function test_stock_health_shows_a_nonzero_percentage_for_rare_categories(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->view('admin.inventory.dashboard', [
+            'totalItems' => 10000,
+            'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
+            'warehouseLocations' => collect(),
+        ])->assertSee('&lt;0.1%', false);
     }
 
     public function test_admin_can_create_user_with_roles(): void
