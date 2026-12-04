@@ -7,7 +7,6 @@ use App\Models\AuditLog;
 use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\StockTransaction;
-use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -274,6 +273,28 @@ class AssemblyTest extends TestCase
         $this->assertSame(1, $part->fresh()->available_qty);
     }
 
+    public function test_invalid_part_in_draft_edit_preserves_the_original_assembly(): void
+    {
+        config(['assembly.enabled' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 0);
+        $part = $this->item($warehouse, 'Part', 2);
+        $this->actingAs(User::factory()->create())->post(route('admin.assemblies.store'), [
+            'name' => 'Original', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 1]],
+        ]);
+        $assembly = Assembly::query()->firstOrFail();
+
+        $this->from(route('admin.assemblies.edit', $assembly))->put(route('admin.assemblies.update', $assembly), [
+            'name' => 'Changed', 'finished_inventory_item_id' => $finished->id, 'quantity' => 2,
+            'parts' => [['inventory_item_id' => $finished->id, 'quantity' => 1]],
+        ])->assertSessionHasErrors('parts.0.inventory_item_id');
+
+        $this->assertSame('Original', $assembly->fresh()->name);
+        $this->assertDatabaseHas('assembly_parts', ['assembly_id' => $assembly->id, 'inventory_item_id' => $part->id, 'quantity' => 1]);
+        $this->get(route('admin.assemblies.edit', $assembly))->assertSee('Changed')->assertSee('Finished (PCS)');
+    }
+
     public function test_release_notifies_selected_users_and_provides_stock_report_and_pdf(): void
     {
         config(['assembly.enabled' => true]);
@@ -310,6 +331,13 @@ class AssemblyTest extends TestCase
         $response = $this->get(route('admin.assemblies.pdf', $assembly));
         $response->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->view('admin.assemblies.pdf', [
+            'assembly' => $assembly->fresh()->load(['stockIn.lines.inventoryItem', 'stockOut.lines.inventoryItem']),
+        ])->assertSeeInOrder(['Part (PCS)', '-3', '10', '7', '11']);
+        $notification = \App\Models\TransactionNotification::query()->where('user_id', $staff->id)->firstOrFail();
+        $this->post(route('admin.notifications.read', $notification))->assertRedirect();
+        $this->assertDatabaseHas('transaction_notifications', ['user_id' => $staff->id, 'is_read' => true]);
+        $this->assertDatabaseHas('transaction_notifications', ['user_id' => $admin->id, 'is_read' => false]);
     }
 
     public function test_assemblies_are_disabled_by_default(): void
