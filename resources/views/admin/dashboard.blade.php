@@ -405,8 +405,10 @@
             }
 
             updateSrfSignatories();
+        </script>
 
-            @if ($canSearchSrfInventory)
+        @if ($canSearchSrfInventory)
+        <script>
             const srfWarehouse = document.getElementById('srfWarehouse');
             const srfInventorySearch = document.getElementById('srfInventorySearch');
             const srfInventoryResults = document.getElementById('srfInventoryResults');
@@ -475,8 +477,10 @@
 
             srfWarehouse.addEventListener('change', searchSrfInventory);
             srfInventorySearch.addEventListener('input', searchSrfInventory);
-            @endif
+        </script>
+        @endif
 
+        <script>
             function openInstallationSrfModal() {
                 document.getElementById('installationSrfModal')?.classList.replace('hidden', 'flex');
             }
