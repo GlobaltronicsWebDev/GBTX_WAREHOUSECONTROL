@@ -116,7 +116,15 @@ class StockTransactionController extends Controller
         $disk = Storage::disk('local');
         abort_unless($disk->exists($attachmentPath), 404);
 
-        return $disk->download($attachmentPath, basename($attachmentPath));
+        return response()->streamDownload(function () use ($disk, $attachmentPath): void {
+            $stream = $disk->readStream($attachmentPath);
+            if ($stream === false) {
+                throw new RuntimeException('The stock transaction attachment could not be opened.');
+            }
+
+            fpassthru($stream);
+            fclose($stream);
+        }, basename($attachmentPath));
     }
 
     public function export(Request $request): StreamedResponse
