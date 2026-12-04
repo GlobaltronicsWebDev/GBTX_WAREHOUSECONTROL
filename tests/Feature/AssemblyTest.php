@@ -171,6 +171,32 @@ class AssemblyTest extends TestCase
             ->assertSee('name="parts[1][quantity]"', false);
     }
 
+    public function test_parts_remain_visible_after_draft_validation_fails(): void
+    {
+        config(['assembly.enabled' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished item', 0);
+        $firstPart = $this->item($warehouse, 'First part', 10);
+        $secondPart = $this->item($warehouse, 'Second part', 10);
+
+        $this->actingAs(User::factory()->create())->from(route('admin.assemblies.create'))
+            ->post(route('admin.assemblies.store'), [
+                'finished_inventory_item_id' => $finished->id,
+                'quantity' => 0,
+                'parts' => [
+                    ['inventory_item_id' => $firstPart->id, 'quantity' => 2],
+                    ['inventory_item_id' => $secondPart->id, 'quantity' => 3],
+                ],
+            ])->assertSessionHasErrors('quantity');
+
+        $this->get(route('admin.assemblies.create'))
+            ->assertSee('First part (PCS)')
+            ->assertSee('Second part (PCS)')
+            ->assertSee('name="parts[0][quantity]" value="2"', false)
+            ->assertSee('name="parts[1][quantity]" value="3"', false);
+        $this->assertDatabaseCount('assemblies', 0);
+    }
+
     public function test_assemblies_are_disabled_by_default(): void
     {
         config(['assembly.enabled' => false]);
