@@ -337,6 +337,7 @@ class AdminDashboardTest extends TestCase
             'Out of Stock' => 0,
         ]);
         $response->assertSee('0%');
+        $response->assertSee('No units');
         $response->assertSee('background: #f1f3f5', false);
         $response->assertSee('action="'.route('admin.inventory.dashboard').'" method="GET"', false);
         $response->assertDontSee('Stock figures are sample values');
@@ -363,7 +364,7 @@ class AdminDashboardTest extends TestCase
             'Last Stock' => 1,
             'Out of Stock' => 1,
         ]);
-        $response->assertSeeInOrder(['Total Items', 'In Stock', '4 items</dd>', '50%</dd>', 'Low Stock', '2 items</dd>', '25%</dd>', 'Last Stock', '1 items</dd>', '12.5%</dd>', 'Out of Stock', '1 items</dd>', '12.5%</dd>'], false);
+        $response->assertSeeInOrder(['Total Items', 'In Stock', '4 items</dd>', '50%</dd>', 'Low Stock', '2 items</dd>', '25%</dd>', 'Last Stock', '1 item</dd>', '12.5%</dd>', 'Out of Stock', '1 item</dd>', '12.5%</dd>'], false);
         $response->assertSee('conic-gradient(#10b981 0.0000% 50.0000%, #f59e0b 50.0000% 75.0000%, #f97316 75.0000% 87.5000%, #ef4444 87.5000% 100.0000%)', false);
     }
 
@@ -375,6 +376,7 @@ class AdminDashboardTest extends TestCase
             ['available_qty' => 7, 'unit_of_measurement' => 'BOX'],
             ['available_qty' => 2, 'unit_of_measurement' => 'PCS'],
             ['available_qty' => 5, 'unit_of_measurement' => 'BOX'],
+            ['available_qty' => 2, 'unit_of_measurement' => '<tag>'],
             ['available_qty' => 1, 'unit_of_measurement' => ' '],
             ['available_qty' => 0, 'unit_of_measurement' => 'PCS'],
         ] as $index => $attributes) {
@@ -385,6 +387,8 @@ class AdminDashboardTest extends TestCase
         $response = $this->actingAs(User::factory()->create())->get(route('admin.inventory.dashboard'));
 
         $response->assertSeeInOrder(['In Stock', '7 BOX', '14 PCS', 'Low Stock', '5 BOX', '2 PCS', 'Last Stock', '1 Unspecified', 'Out of Stock', '0 PCS']);
+        $response->assertSee('2 &lt;TAG&gt;', false);
+        $response->assertDontSee('<TAG>', false);
     }
 
     public function test_stock_health_refresh_reflects_inventory_changes(): void
@@ -413,14 +417,24 @@ class AdminDashboardTest extends TestCase
             'lines' => [['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS']],
         ])->assertRedirect();
         $this->get(route('admin.inventory.dashboard'))
-            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0]);
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0])
+            ->assertSee('2 PCS');
+
+        $this->post(route('admin.stock-in.store'), [
+            'transaction_date' => '2026-12-04', 'supplier_name' => 'Supplier', 'received_by' => 'Clerk',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0])
+            ->assertSee('3 PCS');
 
         $this->post(route('admin.stock-out.store'), [
             'transaction_date' => '2026-12-04', 'department_customer' => 'Test', 'released_by' => 'Clerk', 'received_by' => 'Receiver',
-            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 2, 'unit_of_measurement' => 'PCS']],
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 3, 'unit_of_measurement' => 'PCS']],
         ])->assertRedirect();
         $this->get(route('admin.inventory.dashboard'))
-            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1]);
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1])
+            ->assertSee('0 PCS');
     }
 
     public function test_stock_health_shows_a_nonzero_percentage_for_rare_categories(): void

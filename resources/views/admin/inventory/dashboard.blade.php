@@ -231,7 +231,7 @@
                                 <div class="flex items-center gap-2">
                                     <span class="h-2 w-2 shrink-0 rounded-full {{ $color['class'] }}" aria-hidden="true"></span>
                                     <dt class="min-w-0 flex-1 text-slate-600">{{ $status }}</dt>
-                                    <dd class="text-right font-mono font-medium tabular-nums text-slate-800">{{ $stockHealth[$status] }} items</dd>
+                                    <dd class="text-right font-mono font-medium tabular-nums text-slate-800">{{ number_format($stockHealth[$status]) }} {{ $stockHealth[$status] === 1 ? 'item' : 'items' }}</dd>
                                     <dd class="w-10 shrink-0 text-right font-mono tabular-nums text-slate-500">{{ $percentageLabel }}</dd>
                                 </div>
                                 <dd class="mt-1 break-words pl-4 text-slate-500">
