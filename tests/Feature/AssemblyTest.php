@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Assembly;
 use App\Models\AuditLog;
 use App\Models\InventoryItem;
+use App\Models\Role;
 use App\Models\StockTransaction;
+use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -208,6 +210,106 @@ class AssemblyTest extends TestCase
             ->get(route('admin.assemblies.create'))
             ->assertOk()
             ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_a_named_draft_can_be_edited_without_moving_stock_and_changes_are_audited(): void
+    {
+        config(['assembly.enabled' => true]);
+        $user = User::factory()->create();
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 0);
+        $first = $this->item($warehouse, 'First', 10);
+        $removed = $this->item($warehouse, 'Removed', 10);
+        $added = $this->item($warehouse, 'Added', 10);
+        $this->actingAs($user)->post(route('admin.assemblies.store'), [
+            'name' => 'Original', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $first->id, 'quantity' => 1], ['inventory_item_id' => $removed->id, 'quantity' => 1]],
+        ])->assertRedirect();
+        $assembly = Assembly::query()->firstOrFail();
+        $firstPartId = $assembly->parts()->where('inventory_item_id', $first->id)->firstOrFail()->id;
+        $this->get(route('admin.assemblies.edit', $assembly))->assertSee('Original')->assertSee('First (PCS)');
+        config(['audit.enabled' => true]);
+
+        $this->put(route('admin.assemblies.update', $assembly), [
+            'name' => 'Renamed assembly', 'finished_inventory_item_id' => $finished->id, 'quantity' => 2,
+            'parts' => [['inventory_item_id' => $first->id, 'quantity' => 3], ['inventory_item_id' => $added->id, 'quantity' => 2]],
+        ])->assertRedirect(route('admin.assemblies.show', $assembly));
+
+        $this->assertSame('Renamed assembly', $assembly->fresh()->name);
+        $this->assertDatabaseHas('assembly_parts', ['id' => $firstPartId, 'quantity' => 3]);
+        $this->assertDatabaseMissing('assembly_parts', ['assembly_id' => $assembly->id, 'inventory_item_id' => $removed->id]);
+        $this->assertDatabaseHas('assembly_parts', ['assembly_id' => $assembly->id, 'inventory_item_id' => $added->id, 'quantity' => 2]);
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => Assembly::class, 'subject_id' => $assembly->id, 'event' => 'updated']);
+        $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertSame(10, $first->fresh()->available_qty);
+        $this->get(route('admin.assemblies.index'))->assertSee('Renamed assembly');
+    }
+
+    public function test_released_assembly_cannot_be_edited_and_failed_release_sends_no_notification(): void
+    {
+        config(['assembly.enabled' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 0);
+        $part = $this->item($warehouse, 'Part', 2);
+        $this->actingAs(User::factory()->create())->post(route('admin.assemblies.store'), [
+            'name' => 'Locked', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 3]],
+        ]);
+        $assembly = Assembly::query()->firstOrFail();
+        $this->post(route('admin.assemblies.release', $assembly))->assertSessionHasErrors();
+        $this->assertDatabaseCount('transaction_notifications', 0);
+
+        $this->put(route('admin.assemblies.update', $assembly), [
+            'name' => 'Locked', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 1]],
+        ])->assertRedirect();
+        $this->post(route('admin.assemblies.release', $assembly))->assertRedirect();
+
+        $this->get(route('admin.assemblies.edit', $assembly))->assertForbidden();
+        $this->put(route('admin.assemblies.update', $assembly), [
+            'name' => 'Changed', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 1]],
+        ])->assertForbidden();
+        $this->assertSame('Locked', $assembly->fresh()->name);
+        $this->assertSame(1, $part->fresh()->available_qty);
+    }
+
+    public function test_release_notifies_selected_users_and_provides_stock_report_and_pdf(): void
+    {
+        config(['assembly.enabled' => true]);
+        $actor = User::factory()->create();
+        $admin = User::factory()->create();
+        $staff = User::factory()->create();
+        $other = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'it-admin']));
+        $staff->roles()->attach(Role::factory()->create(['slug' => 'warehouse-staff']));
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 2);
+        $part = $this->item($warehouse, 'Part', 10);
+        $this->actingAs($actor)->post(route('admin.assemblies.store'), [
+            'name' => 'Kit', 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 3]],
+        ]);
+        $assembly = Assembly::query()->firstOrFail();
+        $this->get(route('admin.assemblies.pdf', $assembly))->assertNotFound();
+
+        $this->post(route('admin.assemblies.release', $assembly))->assertRedirect();
+
+        foreach ([$actor, $admin, $staff] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id, 'type' => 'assembly_released', 'reference_id' => (string) $assembly->id,
+            ]);
+        }
+        $this->assertDatabaseMissing('transaction_notifications', ['user_id' => $other->id, 'type' => 'assembly_released']);
+        $part->update(['available_qty' => 11, 'on_hand' => 11, 'total_on_hand' => 11]);
+        $this->actingAs($staff)->get(route('admin.assemblies.show', $assembly))
+            ->assertSee('Assembly notifications')
+            ->assertSee('stock after release: 3')
+            ->assertSeeInOrder(['Part (PCS)', '-3', '10', '7', '11'])
+            ->assertSee('View PDF');
+        $response = $this->get(route('admin.assemblies.pdf', $assembly));
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
     public function test_assemblies_are_disabled_by_default(): void
