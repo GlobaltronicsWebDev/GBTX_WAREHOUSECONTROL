@@ -107,7 +107,8 @@ class AppServiceProvider extends ServiceProvider
                         ->latest()
                         ->take(10)
                         ->get();
-                    $pendingSrfApprovals = Auth::user()->canApproveSrf()
+                    $user = Auth::user();
+                    $pendingSrfApprovals = $user instanceof User && $user->canApproveSrf()
                         ? SrfRequisition::whereIn('status', ['pending', 'for_approval'])
                             ->latest()
                             ->get()
