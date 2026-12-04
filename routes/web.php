@@ -120,7 +120,7 @@ Route::post('/confirm-password', function (Request $request) {
         'password' => ['required', 'current_password'],
     ]);
 
-    $request->session()->passwordConfirmed();
+    $request->session()->put('auth.password_confirmed_at', time());
 
     return redirect()->intended(route('admin.settings.security'));
 })->middleware(['auth', 'throttle:6,1'])->name('password.confirm.store');
