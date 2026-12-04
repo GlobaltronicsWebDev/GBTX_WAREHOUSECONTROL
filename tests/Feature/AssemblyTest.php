@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Assembly;
+use App\Models\AssemblyPart;
 use App\Models\AuditLog;
 use App\Models\InventoryItem;
 use App\Models\Role;
@@ -346,6 +347,103 @@ class AssemblyTest extends TestCase
         config(['assembly.enabled' => false]);
 
         $this->actingAs(User::factory()->create())->get(route('admin.assemblies.index'))->assertNotFound();
+    }
+
+    public function test_admin_can_delete_selected_drafts_and_audit_each_record_without_moving_stock(): void
+    {
+        config(['assembly.enabled' => true]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'admin']));
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 2);
+        $part = $this->item($warehouse, 'Part', 10);
+        $this->actingAs($admin);
+        foreach (['First', 'Second', 'Kept'] as $name) {
+            $this->post(route('admin.assemblies.store'), [
+                'name' => $name, 'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+                'parts' => [['inventory_item_id' => $part->id, 'quantity' => 1]],
+            ])->assertRedirect();
+        }
+        $assemblies = Assembly::query()->orderBy('id')->get();
+        $firstPartId = $assemblies[0]->parts()->firstOrFail()->id;
+        config(['audit.enabled' => true]);
+
+        $this->from(route('admin.assemblies.index'))
+            ->delete(route('admin.assemblies.destroy-selected'), [
+                'page' => 1, 'assemblies' => [$assemblies[0]->id, $assemblies[1]->id],
+            ])->assertRedirect(route('admin.assemblies.index'))
+            ->assertSessionHas('status', 'Deleted 2 selected draft assembly(s).');
+
+        $this->assertDatabaseMissing('assemblies', ['id' => $assemblies[0]->id]);
+        $this->assertDatabaseMissing('assembly_parts', ['id' => $firstPartId]);
+        $this->assertDatabaseHas('assemblies', ['id' => $assemblies[2]->id]);
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => Assembly::class, 'subject_id' => $assemblies[0]->id, 'event' => 'deleted', 'actor_id' => $admin->id]);
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => AssemblyPart::class, 'subject_id' => $firstPartId, 'event' => 'deleted', 'actor_id' => $admin->id]);
+        $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertSame(10, $part->fresh()->available_qty);
+        $this->assertSame(2, $finished->fresh()->available_qty);
+    }
+
+    public function test_selection_containing_a_released_assembly_deletes_nothing(): void
+    {
+        config(['assembly.enabled' => true]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'admin']));
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 2);
+        $part = $this->item($warehouse, 'Part', 10);
+        $this->actingAs($admin);
+        for ($i = 0; $i < 2; $i++) {
+            $this->post(route('admin.assemblies.store'), [
+                'finished_inventory_item_id' => $finished->id, 'quantity' => 1,
+                'parts' => [['inventory_item_id' => $part->id, 'quantity' => 1]],
+            ]);
+        }
+        [$draft, $released] = Assembly::query()->orderBy('id')->get()->all();
+        $this->post(route('admin.assemblies.release', $released))->assertRedirect();
+
+        $this->from(route('admin.assemblies.index'))
+            ->delete(route('admin.assemblies.destroy-selected'), [
+                'page' => 1, 'assemblies' => [$draft->id, $released->id],
+            ])->assertSessionHasErrors('assemblies');
+
+        $this->assertDatabaseHas('assemblies', ['id' => $draft->id, 'status' => 'draft']);
+        $this->assertDatabaseHas('assemblies', ['id' => $released->id, 'status' => 'released']);
+        $this->assertDatabaseCount('stock_transactions', 2);
+        $this->assertSame(9, $part->fresh()->available_qty);
+        $this->assertSame(3, $finished->fresh()->available_qty);
+    }
+
+    public function test_non_admin_and_disabled_feature_cannot_delete_assemblies(): void
+    {
+        config(['assembly.enabled' => true]);
+        $this->actingAs(User::factory()->create())
+            ->delete(route('admin.assemblies.destroy-selected'), ['assemblies' => [1], 'page' => 1])
+            ->assertForbidden();
+
+        config(['assembly.enabled' => false]);
+        $this->delete(route('admin.assemblies.destroy-selected'), ['assemblies' => [1], 'page' => 1])->assertNotFound();
+    }
+
+    public function test_assembly_deletion_rejects_an_item_outside_the_current_page(): void
+    {
+        config(['assembly.enabled' => true]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'admin']));
+        $warehouse = WarehouseLocation::factory()->create();
+        $finished = $this->item($warehouse, 'Finished', 0);
+        for ($i = 0; $i < 26; $i++) {
+            Assembly::query()->create(['finished_inventory_item_id' => $finished->id, 'quantity' => 1, 'created_by' => $admin->id]);
+        }
+        $first = Assembly::query()->oldest('id')->firstOrFail();
+        $latest = Assembly::query()->latest('id')->firstOrFail();
+
+        $this->actingAs($admin)->from(route('admin.assemblies.index'))
+            ->delete(route('admin.assemblies.destroy-selected'), [
+                'page' => 1, 'assemblies' => [$first->id, $latest->id],
+            ])->assertSessionHasErrors('assemblies');
+
+        $this->assertDatabaseCount('assemblies', 26);
     }
 
     private function item(WarehouseLocation $warehouse, string $name, int $quantity): InventoryItem
