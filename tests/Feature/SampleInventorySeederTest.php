@@ -39,6 +39,6 @@ class SampleInventorySeederTest extends TestCase
         app()['env'] = 'production';
 
         $this->expectException(RuntimeException::class);
-        $this->seed(SampleInventorySeeder::class);
+        (new SampleInventorySeeder)->run();
     }
 }
