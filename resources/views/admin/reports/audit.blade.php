@@ -7,7 +7,7 @@
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <h1 class="text-[20px] font-semibold">Audit Log</h1>
         <p class="text-[11px] text-slate-500">Sensitive and free-text values are redacted. System actions have no user ID.</p>
-        <p class="text-[11px] text-slate-500">Prototype: reads and login/logout are not recorded. Direct database writes, bulk operations and database cascades may not be recorded. Changes made outside a transaction may persist if audit recording fails.</p>
+        <p class="text-[11px] text-slate-500">Application requests, authentication events and configured model changes are recorded. Direct database access, migrations and writes that bypass model events are outside this audit.</p>
         <div class="overflow-x-auto border border-[#E5E7EB] bg-white">
             <table class="w-full min-w-[800px] text-left text-[11px]">
                 <thead class="bg-[#F8F9FA] text-slate-500"><tr>

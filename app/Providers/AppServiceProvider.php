@@ -2,27 +2,21 @@
 
 namespace App\Providers;
 
-use App\Models\Assembly;
-use App\Models\AssemblyPart;
-use App\Models\BusinessPartner;
-use App\Models\Company;
-use App\Models\DeliveryReceipt;
-use App\Models\DeliveryReceiptLine;
-use App\Models\Department;
-use App\Models\InventoryItem;
-use App\Models\InventoryItemHistory;
-use App\Models\Role;
+use App\Models\AuditLog;
 use App\Models\SrfRequisition;
-use App\Models\StockTransaction;
-use App\Models\StockTransactionLine;
 use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use App\Observers\AuditObserver;
+use App\Support\AuditCascade;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(AuditCascade::class);
     }
 
     /**
@@ -41,26 +35,30 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        foreach ([
-            Assembly::class,
-            AssemblyPart::class,
-            BusinessPartner::class,
-            Company::class,
-            DeliveryReceipt::class,
-            DeliveryReceiptLine::class,
-            Department::class,
-            InventoryItem::class,
-            InventoryItemHistory::class,
-            Role::class,
-            SrfRequisition::class,
-            StockTransaction::class,
-            StockTransactionLine::class,
-            TransactionNotification::class,
-            User::class,
-            WarehouseLocation::class,
-        ] as $model) {
+        foreach (config('audit.models') as $model) {
             $model::observe(AuditObserver::class);
         }
+
+        Event::listen([Login::class, Logout::class, Failed::class], function (Login|Logout|Failed $event): void {
+            if (! config('audit.enabled')) {
+                return;
+            }
+
+            $userId = $event->user?->getAuthIdentifier();
+            if ($event instanceof Logout && app()->bound('request')) {
+                request()->attributes->set('audit.actor_id', $userId);
+            }
+            AuditLog::query()->create([
+                'subject_type' => User::class,
+                'subject_id' => (string) ($userId ?? 'unknown'),
+                'event' => match (true) {
+                    $event instanceof Login => 'login',
+                    $event instanceof Logout => 'logout',
+                    default => 'login_failed',
+                },
+                'actor_id' => $event instanceof Failed ? null : $userId,
+            ]);
+        });
 
         ResetPassword::toMailUsing(function ($notifiable, string $token) {
             $url = url(route('password.reset', [

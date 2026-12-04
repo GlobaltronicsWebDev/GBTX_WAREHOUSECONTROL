@@ -3,8 +3,11 @@
 namespace App\Observers;
 
 use App\Models\AuditLog;
+use App\Models\InventoryItem;
+use App\Support\AuditCascade;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use LogicException;
 
 class AuditObserver
 {
@@ -15,6 +18,23 @@ class AuditObserver
         'stock_before', 'stock_after', 'unit_of_measurement', 'is_active', 'is_read',
         'assembly_id', 'finished_inventory_item_id', 'source_stock_transaction_line_id', 'stock_in_id', 'stock_out_id',
     ];
+
+    public function __construct(private AuditCascade $cascade) {}
+
+    public function saving(Model $model): void
+    {
+        $this->requireTransaction($model);
+    }
+
+    public function deleting(Model $model): void
+    {
+        $this->requireTransaction($model);
+        if (! config('audit.enabled') || ($model instanceof InventoryItem && ! $model->isForceDeleting())) {
+            return;
+        }
+
+        $this->cascade->beforeDelete($model);
+    }
 
     public function created(Model $model): void
     {
@@ -59,6 +79,13 @@ class AuditObserver
             'old_values' => $this->safeValues($old),
             'new_values' => $this->safeValues($new),
         ]);
+    }
+
+    private function requireTransaction(Model $model): void
+    {
+        if (config('audit.enabled') && $model->getConnection()->transactionLevel() === 0) {
+            throw new LogicException('Audited model changes must run inside a database transaction.');
+        }
     }
 
     /**

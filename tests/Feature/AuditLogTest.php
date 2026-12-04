@@ -4,14 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\DeliveryReceipt;
+use App\Models\DeliveryReceiptLine;
 use App\Models\InventoryItem;
 use App\Models\Role;
+use App\Models\StockTransaction;
 use App\Models\TransactionNotification;
 use App\Models\User;
+use App\Models\WarehouseLocation;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use LogicException;
 use Tests\TestCase;
 
 class AuditLogTest extends TestCase
@@ -180,5 +185,91 @@ class AuditLogTest extends TestCase
 
         $this->assertModelExists($company);
         $this->assertSame($company->id, $user->fresh()->company_id);
+    }
+
+    public function test_deleting_a_warehouse_audits_active_and_trashed_items_and_stock_lines(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'it-admin']));
+        $warehouse = WarehouseLocation::factory()->create();
+        $active = InventoryItem::query()->create(['item_description' => 'Active', 'warehouse_location_id' => $warehouse->id]);
+        $trashed = InventoryItem::query()->create(['item_description' => 'Trashed', 'warehouse_location_id' => $warehouse->id]);
+        $trashed->delete();
+        $transaction = StockTransaction::query()->create([
+            'type' => 'in', 'transaction_date' => '2026-12-01', 'reference_number' => 'SI-2026-000001',
+        ]);
+        $line = $transaction->lines()->create([
+            'inventory_item_id' => $active->id, 'warehouse_location_id' => $warehouse->id,
+            'product_name' => 'Active', 'quantity' => 1, 'unit_of_measurement' => 'PCS',
+            'stock_before' => 0, 'stock_after' => 1,
+        ]);
+        config(['audit.enabled' => true]);
+
+        $this->actingAs($admin)->delete(route('admin.settings.locations.destroy', $warehouse))->assertRedirect();
+
+        $this->assertNull($active->fresh()->warehouse_location_id);
+        $this->assertNull(InventoryItem::withTrashed()->findOrFail($trashed->id)->warehouse_location_id);
+        $this->assertNull($line->fresh()->warehouse_location_id);
+        foreach ([$active, $trashed, $line] as $model) {
+            $log = AuditLog::query()->where('subject_type', $model::class)->where('subject_id', $model->id)->where('event', 'updated')->firstOrFail();
+            $this->assertSame($warehouse->id, $log->old_values['warehouse_location_id']);
+            $this->assertNull($log->new_values['warehouse_location_id']);
+        }
+    }
+
+    public function test_unmatched_requests_are_audited_without_recording_the_path(): void
+    {
+        config(['audit.enabled' => true]);
+
+        $this->get('/not-a-route-secret')->assertNotFound();
+
+        $log = AuditLog::query()->where('event', 'request')->where('subject_id', 'unmatched')->firstOrFail();
+        $this->assertSame(404, $log->new_values['status']);
+        $this->assertStringNotContainsString('not-a-route-secret', $log->toJson());
+    }
+
+    public function test_cascaded_model_deletions_are_audited(): void
+    {
+        $receipt = new DeliveryReceipt;
+        $receipt->forceFill([
+            'number' => 'TEST-1', 'type' => 'client', 'receipt_date' => '2026-12-01', 'recipient' => 'Example',
+        ])->saveOrFail();
+        $line = $receipt->lines()->create([
+            'product_sku' => 'TEST', 'product_name' => 'Example', 'quantity' => 1, 'unit_of_measurement' => 'PCS',
+        ]);
+        config(['audit.enabled' => true]);
+
+        $receipt->delete();
+
+        $this->assertModelMissing($line);
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => DeliveryReceiptLine::class, 'subject_id' => $line->id, 'event' => 'deleted']);
+    }
+
+    public function test_deleting_a_role_audits_the_detached_users(): void
+    {
+        $role = Role::factory()->create(['slug' => 'test-role']);
+        $user = User::factory()->create();
+        $user->roles()->attach($role);
+        config(['audit.enabled' => true]);
+
+        $role->delete();
+
+        $log = AuditLog::query()->where('subject_type', User::class)->where('subject_id', $user->id)->where('event', 'roles_updated')->firstOrFail();
+        $this->assertSame([$role->id], $log->old_values['role_ids']);
+        $this->assertSame([], $log->new_values['role_ids']);
+    }
+
+    public function test_audited_model_changes_require_a_transaction(): void
+    {
+        config([
+            'audit.enabled' => true,
+            'database.connections.audit_guard' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+        ]);
+        $item = new InventoryItem(['item_description' => 'Example']);
+        $item->setConnection('audit_guard');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Audited model changes must run inside a database transaction.');
+        $item->save();
     }
 }
