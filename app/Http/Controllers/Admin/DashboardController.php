@@ -328,9 +328,13 @@ class DashboardController extends Controller
     public function markAllNotificationsRead(): RedirectResponse
     {
         $userId = Auth::id();
-        TransactionNotification::where(function ($query) use ($userId) {
-            $query->whereNull('user_id')->orWhere('user_id', $userId);
-        })->update(['is_read' => true]);
+        DB::transaction(function () use ($userId): void {
+            TransactionNotification::where(function ($query) use ($userId) {
+                $query->whereNull('user_id')->orWhere('user_id', $userId);
+            })->where('is_read', false)->eachById(function (TransactionNotification $notification): void {
+                $notification->update(['is_read' => true]);
+            });
+        });
 
         return back()->with('status', 'All notifications marked as read.');
     }

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -64,6 +65,23 @@ class InventoryItemController extends Controller
     public function edit(InventoryItem $inventory): View
     {
         return $this->itemForm($inventory->load('histories'));
+    }
+
+    public function movements(InventoryItem $inventory): View
+    {
+        $relations = ['transaction.creator', 'transaction.deliveryReceipt'];
+        $assemblyTrackingAvailable = config('assembly.enabled') || Schema::hasTable('assemblies');
+        if ($assemblyTrackingAvailable) {
+            $relations[] = 'transaction.assemblyStockIn';
+            $relations[] = 'transaction.assemblyStockOut';
+        }
+
+        $movements = $inventory->stockTransactionLines()
+            ->with($relations)
+            ->orderByDesc('id')
+            ->paginate(self::PAGE_SIZE);
+
+        return view('admin.inventory.movements', compact('inventory', 'movements', 'assemblyTrackingAvailable'));
     }
 
     private function itemForm(?InventoryItem $item = null): View

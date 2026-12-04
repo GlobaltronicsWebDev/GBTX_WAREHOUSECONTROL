@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Department;
 use App\Models\Role;
@@ -11,6 +12,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -106,7 +108,10 @@ class UserController extends Controller
         ]);
 
         if (! empty($validated['roles'])) {
-            $user->roles()->sync($validated['roles']);
+            DB::transaction(function () use ($user, $validated): void {
+                $user->roles()->sync($validated['roles']);
+                AuditLog::recordRoleChange($user, [], $user->roles()->pluck('roles.id')->all());
+            });
         }
 
         event(new Registered($user));
@@ -161,7 +166,11 @@ class UserController extends Controller
                 }
             }
 
-            $user->roles()->sync($validated['roles']);
+            DB::transaction(function () use ($user, $validated): void {
+                $before = $user->roles()->pluck('roles.id')->all();
+                $user->roles()->sync($validated['roles']);
+                AuditLog::recordRoleChange($user, $before, $user->roles()->pluck('roles.id')->all());
+            });
         }
 
         return redirect()->route('admin.users.index')
@@ -187,8 +196,12 @@ class UserController extends Controller
         }
 
         $userName = $user->name;
-        $user->roles()->detach();
-        $user->delete();
+        DB::transaction(function () use ($user): void {
+            $before = $user->roles()->pluck('roles.id')->all();
+            $user->roles()->detach();
+            AuditLog::recordRoleChange($user, $before, []);
+            $user->delete();
+        });
 
         return redirect()->route('admin.users.index')
             ->with('status', "User '{$userName}' has been deleted successfully.");

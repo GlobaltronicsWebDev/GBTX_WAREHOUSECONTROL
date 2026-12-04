@@ -9,6 +9,7 @@ use App\Support\StockTransactionWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -104,10 +105,15 @@ class StockTransactionController extends Controller
         if ($type === 'out') {
             $transaction->load('deliveryReceipt');
         }
+        $assemblyTrackingAvailable = config('assembly.enabled') || Schema::hasTable('assemblies');
+        if ($assemblyTrackingAvailable) {
+            $transaction->load($type === 'in' ? 'assemblyStockIn' : 'assemblyStockOut');
+        }
 
         return view('admin.stock-transactions.show', [
             'type' => $type,
             'transaction' => $transaction,
+            'assemblyTrackingAvailable' => $assemblyTrackingAvailable,
         ]);
     }
 

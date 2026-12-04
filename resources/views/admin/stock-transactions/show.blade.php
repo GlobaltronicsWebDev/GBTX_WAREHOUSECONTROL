@@ -47,6 +47,12 @@
                     <p class="text-[10px] uppercase text-slate-500">Source</p>
                     @if ($transaction->deliveryReceipt)
                         <a class="mt-1 block text-[12px] text-[#2563EB] underline" href="{{ route('admin.delivery-receipts.show', $transaction->deliveryReceipt) }}">Delivery Receipt {{ $transaction->deliveryReceipt->number }}</a>
+                    @elseif ($assemblyTrackingAvailable && $transaction->assemblyStockOut)
+                        @if (config('assembly.enabled'))
+                            <a class="mt-1 block text-[12px] text-[#2563EB] underline" href="{{ route('admin.assemblies.show', $transaction->assemblyStockOut) }}">Assembly #{{ $transaction->assemblyStockOut->id }}</a>
+                        @else
+                            <p class="mt-1 text-[12px]">Assembly #{{ $transaction->assemblyStockOut->id }}</p>
+                        @endif
                     @else
                         <p class="mt-1 text-[12px]">Standalone</p>
                     @endif
@@ -62,6 +68,15 @@
             <section class="border border-[#E5E7EB] bg-white">
                 <h2 class="border-b border-[#E5E7EB] px-4 py-3 text-[12px] font-semibold">Source Details</h2>
                 <div class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @if ($assemblyTrackingAvailable && $transaction->assemblyStockIn)
+                        <div><p class="text-[10px] uppercase text-slate-500">Source</p>
+                            @if (config('assembly.enabled'))
+                                <a class="mt-1 block text-[12px] text-[#2563EB] underline" href="{{ route('admin.assemblies.show', $transaction->assemblyStockIn) }}">Assembly #{{ $transaction->assemblyStockIn->id }}</a>
+                            @else
+                                <p class="mt-1 text-[12px]">Assembly #{{ $transaction->assemblyStockIn->id }}</p>
+                            @endif
+                        </div>
+                    @endif
                     <div><p class="text-[10px] uppercase text-slate-500">Supplier</p><p class="mt-1 text-[12px]">{{ $transaction->supplier_name ?: '—' }}</p></div>
                     <div><p class="text-[10px] uppercase text-slate-500">Purchase Order Number</p><p class="mt-1 text-[12px]">{{ $transaction->purchase_order_number ?: 'Not provided' }}</p></div>
                     <div class="print-hidden">

@@ -23,7 +23,7 @@ class InventoryItemWriter
         $item->fill($validated)->saveOrFail();
 
         if ($historiesSubmitted) {
-            $item->histories()->delete();
+            $item->histories()->get()->each->delete();
             $item->histories()->createMany($histories);
         }
     }

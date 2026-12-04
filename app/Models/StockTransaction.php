@@ -50,6 +50,22 @@ class StockTransaction extends Model
     }
 
     /**
+     * @return HasOne<Assembly, $this>
+     */
+    public function assemblyStockIn(): HasOne
+    {
+        return $this->hasOne(Assembly::class, 'stock_in_id');
+    }
+
+    /**
+     * @return HasOne<Assembly, $this>
+     */
+    public function assemblyStockOut(): HasOne
+    {
+        return $this->hasOne(Assembly::class, 'stock_out_id');
+    }
+
+    /**
      * The products recorded in this transaction.
      *
      * @return HasMany<StockTransactionLine, $this>

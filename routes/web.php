@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\AssemblyController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BusinessPartnerController;
 use App\Http\Controllers\Admin\CompanyController;
 use App\Http\Controllers\Admin\CredentialController;
@@ -153,9 +155,12 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/inventory/export', [InventoryCsvController::class, 'export'])->name('inventory.export');
     Route::post('/inventory/import', [InventoryCsvController::class, 'import'])->name('inventory.import');
     Route::delete('/inventory/selected', [InventoryItemController::class, 'destroySelected'])->name('inventory.destroy-selected');
+    Route::get('/inventory/{inventory}/movements', [InventoryItemController::class, 'movements'])->name('inventory.movements');
     Route::resource('inventory', InventoryItemController::class)->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
     Route::post('/delivery-receipts/{delivery_receipt}/release', [DeliveryReceiptController::class, 'release'])->name('delivery-receipts.release');
     Route::resource('delivery-receipts', DeliveryReceiptController::class)->except(['destroy']);
+    Route::post('/assemblies/{assembly}/release', [AssemblyController::class, 'release'])->name('assemblies.release');
+    Route::resource('assemblies', AssemblyController::class)->only(['index', 'create', 'store', 'show']);
     Route::prefix('stock-in')->name('stock-in.')->group(function () {
         Route::get('/', [StockTransactionController::class, 'index'])->defaults('transactionType', 'in')->name('index');
         Route::get('/create', [StockTransactionController::class, 'create'])->defaults('transactionType', 'in')->name('create');
@@ -176,6 +181,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('/warehouses/{location}/inventory/selected', [WarehouseDashboardController::class, 'destroySelected'])->name('warehouses.inventory.destroy-selected');
     Route::delete('/warehouses/{location}/inventory/all', [WarehouseDashboardController::class, 'destroyAll'])->name('warehouses.inventory.destroy-all');
     Route::get('/reports', [DashboardController::class, 'reports'])->name('reports.index');
+    Route::get('/reports/audit', [AuditLogController::class, 'index'])->name('reports.audit');
     Route::get('/reports/transactions', [DashboardController::class, 'transactionReport'])->name('reports.transactions');
 
     // SRF request, approval, and history

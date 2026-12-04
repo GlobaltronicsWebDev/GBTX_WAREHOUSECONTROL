@@ -87,6 +87,11 @@ class StockTransactionControllerTest extends TestCase
             ->assertSee('PO-928')
             ->assertSee('Download transaction attachment')
             ->assertSee(route('admin.stock-in.attachment', $transaction));
+        $this->get(route('admin.inventory.movements', $panel))
+            ->assertSee($transaction->reference_number)
+            ->assertSee('Example Supplier')
+            ->assertSee('5 PCS')
+            ->assertSee(route('admin.stock-in.show', $transaction));
     }
 
     public function test_stock_in_source_details_show_when_optional_fields_are_not_provided(): void
@@ -146,6 +151,11 @@ class StockTransactionControllerTest extends TestCase
         $this->get(route('admin.stock-out.show', $transaction))
             ->assertSee('Source')
             ->assertSee('Standalone');
+        $this->get(route('admin.inventory.movements', $item))
+            ->assertSee($transaction->reference_number)
+            ->assertSee('Standalone')
+            ->assertSee('4 PCS')
+            ->assertSee(route('admin.stock-out.show', $transaction));
     }
 
     public function test_stock_out_rejects_quantity_above_available_stock_without_partial_changes(): void
