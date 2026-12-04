@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Company;
 use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\TransactionNotification;
@@ -125,5 +126,59 @@ class AuditLogTest extends TestCase
         $log = AuditLog::query()->where('subject_type', User::class)->where('subject_id', $newUser->id)->where('event', 'roles_updated')->firstOrFail();
         $this->assertSame([$role->id], $log->new_values['role_ids']);
         $this->assertSame($admin->id, $log->actor_id);
+    }
+
+    public function test_reads_and_authentication_events_are_recorded_without_credentials(): void
+    {
+        $user = User::factory()->create(['password' => 'example-password']);
+        $item = InventoryItem::query()->create(['item_description' => 'Example']);
+        config(['audit.enabled' => true]);
+
+        $this->post('/login', ['username' => $user->email, 'password' => 'wrong-password'])->assertRedirect();
+        $this->post('/login', ['username' => $user->email, 'password' => 'example-password'])->assertRedirect();
+        $this->get(route('admin.inventory.movements', $item))->assertOk();
+        $this->post(route('logout'))->assertRedirect();
+
+        $this->assertDatabaseHas('audit_logs', ['event' => 'login_failed']);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'login', 'actor_id' => $user->id]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'logout', 'actor_id' => $user->id]);
+        $read = AuditLog::query()->where('event', 'request')->where('subject_id', 'admin.inventory.movements')->firstOrFail();
+        $this->assertSame($user->id, $read->actor_id);
+        $this->assertSame('GET', $read->new_values['method']);
+        $this->assertSame((string) $item->id, $read->new_values['models']['inventory']['id']);
+        $this->assertStringNotContainsString('example-password', AuditLog::query()->get()->toJson());
+        $this->assertStringNotContainsString($user->email, AuditLog::query()->get()->toJson());
+    }
+
+    public function test_deleting_a_company_audits_the_user_reference_cleared_by_the_database(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'it-admin']));
+        $company = Company::factory()->create();
+        $user = User::factory()->create(['company_id' => $company->id]);
+        config(['audit.enabled' => true]);
+
+        $this->actingAs($admin)->delete(route('admin.settings.companies.destroy', $company))->assertRedirect();
+
+        $this->assertNull($user->fresh()->company_id);
+        $log = AuditLog::query()->where('subject_type', User::class)->where('subject_id', $user->id)->where('event', 'updated')->firstOrFail();
+        $this->assertSame($company->id, $log->old_values['company_id']);
+        $this->assertNull($log->new_values['company_id']);
+        $this->assertSame($admin->id, $log->actor_id);
+    }
+
+    public function test_audit_failure_rolls_back_the_application_change(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'it-admin']));
+        $company = Company::factory()->create();
+        $user = User::factory()->create(['company_id' => $company->id]);
+        config(['audit.enabled' => true]);
+        DB::statement("CREATE TRIGGER reject_user_audit BEFORE INSERT ON audit_logs WHEN NEW.subject_type = 'App\\Models\\User' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END");
+
+        $this->actingAs($admin)->delete(route('admin.settings.companies.destroy', $company))->assertServerError();
+
+        $this->assertModelExists($company);
+        $this->assertSame($company->id, $user->fresh()->company_id);
     }
 }
