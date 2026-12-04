@@ -40,9 +40,7 @@ class StockTransactionController extends Controller
             ->whereNotNull('warehouse_location_id')
             ->orderBy('item_description')
             ->get();
-        $lines = old('lines', [
-            ['inventory_item_id' => '', 'quantity' => '', 'unit_of_measurement' => 'PCS'],
-        ]);
+        $lines = old('lines', []);
 
         return view('admin.stock-transactions.form', [
             'type' => $type,

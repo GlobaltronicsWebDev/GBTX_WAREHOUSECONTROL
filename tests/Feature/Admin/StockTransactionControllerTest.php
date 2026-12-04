@@ -190,6 +190,12 @@ class StockTransactionControllerTest extends TestCase
             'The requested quantity exceeds the available stock (5).',
             session('errors')->getBag('default')->first('lines.1.quantity'),
         );
+        $this->get(route('admin.stock-out.create'))
+            ->assertSee('First item')
+            ->assertSee('Second item')
+            ->assertSee('name="lines[0][quantity]" value="2"', false)
+            ->assertSee('name="lines[1][quantity]" value="6"', false)
+            ->assertSee('name="lines[1][unit_of_measurement]" value="PCS"', false);
 
         $this->assertDatabaseCount('stock_transactions', 0);
         $this->assertDatabaseCount('stock_transaction_lines', 0);
@@ -227,6 +233,22 @@ class StockTransactionControllerTest extends TestCase
         ]);
     }
 
+    public function test_restored_stock_line_escapes_product_names(): void
+    {
+        $user = User::factory()->create();
+        $warehouse = WarehouseLocation::factory()->create();
+        $name = 'Panel </template><script>alert(1)</script>';
+        $item = $this->inventoryItem($warehouse, ['item_description' => $name]);
+
+        $this->actingAs($user)
+            ->from(route('admin.stock-out.create'))
+            ->post(route('admin.stock-out.store'), $this->stockOutData($item, 0))
+            ->assertSessionHasErrors('lines.0.quantity');
+        $this->get(route('admin.stock-out.create'))
+            ->assertSee($name)
+            ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
     public function test_stock_transaction_rejects_a_unit_that_differs_from_the_inventory_item(): void
     {
         $user = User::factory()->create();
@@ -251,6 +273,11 @@ class StockTransactionControllerTest extends TestCase
             'Use the unit of measurement configured for this inventory item.',
             session('errors')->getBag('default')->first('lines.0.unit_of_measurement'),
         );
+        $this->get(route('admin.stock-in.create'))
+            ->assertSee('name="lines[0][inventory_item_id]" value="'.$item->id.'"', false)
+            ->assertSee('name="lines[0][quantity]" value="2"', false)
+            ->assertSee('name="lines[0][unit_of_measurement]" value="BOX"', false)
+            ->assertSee('Example Supplier');
         $this->assertDatabaseCount('stock_transactions', 0);
         $this->assertDatabaseHas('inventory_items', [
             'id' => $item->id,
