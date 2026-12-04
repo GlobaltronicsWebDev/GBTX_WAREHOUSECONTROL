@@ -6,8 +6,8 @@
     $partyValue = $type === 'in' ? $transaction->supplier_name : $transaction->department_customer;
 @endphp
 
-@section('title', $transactionLabel.' '.$transaction->reference_number)
-@section('breadcrumb', 'Inventory / '.$transactionLabel.' / '.$transaction->reference_number)
+@section('title', $transactionLabel.' '.e($transaction->reference_number))
+@section('breadcrumb', 'Inventory / '.$transactionLabel.' / '.e($transaction->reference_number))
 
 @section('content')
     <style>

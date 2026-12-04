@@ -53,7 +53,7 @@ class StockTransactionControllerTest extends TestCase
 
         $this->assertDatabaseHas('stock_transactions', [
             'id' => $transaction->id,
-            'reference_number' => 'SI-2026-'.str_pad((string) $transaction->id, 6, '0', STR_PAD_LEFT),
+            'reference_number' => 'SI-2026-000001',
             'purchase_order_number' => 'PO-928',
             'supplier_name' => 'Example Supplier',
             'received_by' => 'Warehouse Clerk',
@@ -118,6 +118,140 @@ class StockTransactionControllerTest extends TestCase
             'stock_before' => 10,
             'stock_after' => 6,
         ]);
+    }
+
+    public function test_reference_sequence_is_shared_and_failed_transactions_do_not_consume_a_number(): void
+    {
+        $user = User::factory()->create();
+        $item = $this->inventoryItem(WarehouseLocation::factory()->create());
+        $stockIn = [
+            'transaction_date' => '2026-11-28',
+            'supplier_name' => 'Example Supplier',
+            'received_by' => 'Warehouse Clerk',
+            'lines' => [
+                ['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS'],
+            ],
+        ];
+
+        $this->actingAs($user)->post(route('admin.stock-in.store'), $stockIn)->assertRedirect();
+        $this->actingAs($user)->post(route('admin.stock-out.store'), $this->stockOutData($item, 100))
+            ->assertSessionHasErrors('lines.0.quantity');
+        $stockOut = $this->stockOutData($item, 1);
+        $stockOut['transaction_date'] = '2027-01-01';
+        $this->actingAs($user)->post(route('admin.stock-out.store'), $stockOut)->assertRedirect();
+
+        $this->assertSame(
+            ['SI-2026-000001', 'SO-2027-000002'],
+            StockTransaction::query()->orderBy('id')->pluck('reference_number')->all(),
+        );
+    }
+
+    public function test_sequence_starts_after_highest_existing_reference_number(): void
+    {
+        $migration = require database_path('migrations/2026_12_04_152740_create_stock_transaction_sequences_table.php');
+        $migration->down();
+        $user = User::factory()->create();
+        $item = $this->inventoryItem(WarehouseLocation::factory()->create());
+        StockTransaction::query()->create([
+            'type' => 'out',
+            'transaction_date' => '2025-01-01',
+            'reference_number' => 'SO-2025-000042',
+            'created_by' => $user->id,
+        ]);
+        StockTransaction::query()->create([
+            'type' => 'in',
+            'transaction_date' => '2026-01-01',
+            'reference_number' => 'SI-2026-000003',
+            'created_by' => $user->id,
+        ]);
+        $migration->up();
+
+        $this->actingAs($user)->post(route('admin.stock-out.store'), $this->stockOutData($item, 1))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('stock_transactions', ['reference_number' => 'SO-2026-000043']);
+    }
+
+    public function test_sequence_migration_rejects_unrecognized_existing_reference(): void
+    {
+        $migration = require database_path('migrations/2026_12_04_152740_create_stock_transaction_sequences_table.php');
+        $migration->down();
+        $transaction = StockTransaction::query()->create([
+            'type' => 'in',
+            'transaction_date' => '2026-01-01',
+            'reference_number' => 'UNKNOWN-42',
+        ]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage("transaction {$transaction->id} has an invalid reference number");
+
+        $migration->up();
+    }
+
+    public function test_stock_in_ignores_forged_type_and_server_controlled_fields(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $item = $this->inventoryItem(WarehouseLocation::factory()->create());
+
+        $this->actingAs($user)->post(route('admin.stock-in.store'), [
+            'type' => 'out',
+            'created_by' => $otherUser->id,
+            'reference_number' => 'FORGED',
+            'department_customer' => 'Forged department',
+            'transaction_date' => '2026-11-28',
+            'supplier_name' => 'Example Supplier',
+            'received_by' => 'Warehouse Clerk',
+            'lines' => [
+                ['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS'],
+            ],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('stock_transactions', [
+            'type' => 'in',
+            'reference_number' => 'SI-2026-000001',
+            'created_by' => $user->id,
+            'department_customer' => null,
+        ]);
+        $this->assertSame(11, (int) $item->fresh()->available_qty);
+    }
+
+    public function test_stock_transaction_rejects_unexpected_line_fields_without_writing(): void
+    {
+        $user = User::factory()->create();
+        $item = $this->inventoryItem(WarehouseLocation::factory()->create());
+        $data = $this->stockOutData($item, 1);
+        $data['lines'][0]['stock_after'] = 999;
+
+        $this->actingAs($user)->post(route('admin.stock-out.store'), $data)
+            ->assertSessionHasErrors('lines.0');
+
+        $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertSame(10, (int) $item->fresh()->available_qty);
+    }
+
+    public function test_stock_pages_escape_untrusted_transaction_content(): void
+    {
+        $user = User::factory()->create();
+        $payload = '<script>alert(1)</script>';
+        $transaction = StockTransaction::query()->create([
+            'type' => 'in',
+            'transaction_date' => '2026-11-28',
+            'reference_number' => $payload,
+            'supplier_name' => $payload,
+            'received_by' => $payload,
+            'remarks' => $payload,
+            'created_by' => $user->id,
+        ]);
+
+        foreach ([
+            route('admin.stock-in.show', $transaction),
+            route('admin.stock-in.index'),
+        ] as $url) {
+            $this->actingAs($user)->get($url)
+                ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+                ->assertDontSee($payload, false);
+        }
     }
 
     public function test_stock_out_rejects_quantity_above_available_stock_without_partial_changes(): void
