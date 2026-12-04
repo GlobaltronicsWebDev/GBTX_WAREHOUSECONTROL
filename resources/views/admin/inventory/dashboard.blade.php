@@ -227,16 +227,25 @@
                                 $percentage = $totalItems > 0 ? $stockHealth[$status] / $totalItems * 100 : 0;
                                 $percentageLabel = $percentage > 0 && $percentage < 0.1 ? '<0.1%' : round($percentage, 1).'%';
                             @endphp
-                            <div class="flex items-center gap-2 text-[11px]">
-                                <span class="h-2 w-2 shrink-0 rounded-full {{ $color['class'] }}" aria-hidden="true"></span>
-                                <dt class="min-w-0 flex-1 truncate text-slate-600">{{ $status }}</dt>
-                                <dd class="w-12 text-right font-mono font-medium tabular-nums text-slate-800">{{ $stockHealth[$status] }}</dd>
-                                <dd class="w-10 text-right font-mono tabular-nums text-slate-500">{{ $percentageLabel }}</dd>
+                            <div class="text-[11px]">
+                                <div class="flex items-center gap-2">
+                                    <span class="h-2 w-2 shrink-0 rounded-full {{ $color['class'] }}" aria-hidden="true"></span>
+                                    <dt class="min-w-0 flex-1 text-slate-600">{{ $status }}</dt>
+                                    <dd class="text-right font-mono font-medium tabular-nums text-slate-800">{{ $stockHealth[$status] }} items</dd>
+                                    <dd class="w-10 shrink-0 text-right font-mono tabular-nums text-slate-500">{{ $percentageLabel }}</dd>
+                                </div>
+                                <dd class="mt-1 break-words pl-4 text-slate-500">
+                                    @forelse ($stockHealthUnits[$status] as $unit)
+                                        {{ number_format($unit['quantity']) }} {{ $unit['unit'] }}{{ ! $loop->last ? ', ' : '' }}
+                                    @empty
+                                        No units
+                                    @endforelse
+                                </dd>
                             </div>
                         @endforeach
                     </dl>
                 </div>
-                <p class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-500">Counts items by available quantity: In Stock 6+, Low Stock 2–5, Last Stock 1, Out of Stock 0. Refresh after movements; counts change when an item crosses a category.</p>
+                <p class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-500">Items are grouped by available quantity: In Stock 6+, Low Stock 2–5, Last Stock 1, Out of Stock 0. Unit totals are available quantities grouped by measurement. Refresh after movements.</p>
             </section>
         </section>
     </div>

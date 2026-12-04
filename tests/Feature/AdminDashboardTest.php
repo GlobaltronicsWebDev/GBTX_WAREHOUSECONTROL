@@ -363,8 +363,28 @@ class AdminDashboardTest extends TestCase
             'Last Stock' => 1,
             'Out of Stock' => 1,
         ]);
-        $response->assertSeeInOrder(['Total Items', 'In Stock', '4</dd>', '50%</dd>', 'Low Stock', '2</dd>', '25%</dd>', 'Last Stock', '1</dd>', '12.5%</dd>', 'Out of Stock', '1</dd>', '12.5%</dd>'], false);
+        $response->assertSeeInOrder(['Total Items', 'In Stock', '4 items</dd>', '50%</dd>', 'Low Stock', '2 items</dd>', '25%</dd>', 'Last Stock', '1 items</dd>', '12.5%</dd>', 'Out of Stock', '1 items</dd>', '12.5%</dd>'], false);
         $response->assertSee('conic-gradient(#10b981 0.0000% 50.0000%, #f59e0b 50.0000% 75.0000%, #f97316 75.0000% 87.5000%, #ef4444 87.5000% 100.0000%)', false);
+    }
+
+    public function test_stock_health_shows_available_quantities_per_unit_and_category(): void
+    {
+        foreach ([
+            ['available_qty' => 6, 'unit_of_measurement' => 'PCS'],
+            ['available_qty' => 8, 'unit_of_measurement' => ' pcs '],
+            ['available_qty' => 7, 'unit_of_measurement' => 'BOX'],
+            ['available_qty' => 2, 'unit_of_measurement' => 'PCS'],
+            ['available_qty' => 5, 'unit_of_measurement' => 'BOX'],
+            ['available_qty' => 1, 'unit_of_measurement' => ' '],
+            ['available_qty' => 0, 'unit_of_measurement' => 'PCS'],
+        ] as $index => $attributes) {
+            InventoryItem::create(['item_description' => 'Item '.$index, ...$attributes]);
+        }
+        InventoryItem::create(['item_description' => 'Deleted item', 'available_qty' => 20, 'unit_of_measurement' => 'PCS'])->delete();
+
+        $response = $this->actingAs(User::factory()->create())->get(route('admin.inventory.dashboard'));
+
+        $response->assertSeeInOrder(['In Stock', '7 BOX', '14 PCS', 'Low Stock', '5 BOX', '2 PCS', 'Last Stock', '1 Unspecified', 'Out of Stock', '0 PCS']);
     }
 
     public function test_stock_health_refresh_reflects_inventory_changes(): void
@@ -410,6 +430,7 @@ class AdminDashboardTest extends TestCase
         $this->view('admin.inventory.dashboard', [
             'totalItems' => 10000,
             'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
+            'stockHealthUnits' => ['In Stock' => [], 'Low Stock' => [], 'Last Stock' => [], 'Out of Stock' => []],
             'warehouseLocations' => collect(),
             'errors' => new ViewErrorBag,
         ])->assertSee('&lt;0.1%', false);
