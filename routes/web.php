@@ -33,6 +33,14 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+Route::get('/debug-assembly', function () {
+    return response()->json([
+        'assembly_enabled' => config('assembly.enabled'),
+        'env_value' => env('ASSEMBLY_ENABLED'),
+        'raw_config' => config('assembly'),
+    ]);
+});
+
 Route::get('/login', function () {
     if (Auth::check()) {
         return redirect()->route('admin.dashboard');
