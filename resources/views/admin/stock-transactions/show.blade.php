@@ -46,6 +46,14 @@
                 <div><p class="text-[10px] uppercase text-slate-500">Received By</p><p class="mt-1 text-[12px]">{{ $transaction->received_by }}</p></div>
             @else
                 <div><p class="text-[10px] uppercase text-slate-500">Request Number</p><p class="mt-1 text-[12px]">{{ $transaction->request_number ?: '—' }}</p></div>
+                <div>
+                    <p class="text-[10px] uppercase text-slate-500">Source</p>
+                    @if ($transaction->deliveryReceipt)
+                        <a class="mt-1 block text-[12px] text-[#2563EB] underline" href="{{ route('admin.delivery-receipts.show', $transaction->deliveryReceipt) }}">Delivery Receipt {{ $transaction->deliveryReceipt->number }}</a>
+                    @else
+                        <p class="mt-1 text-[12px]">Standalone</p>
+                    @endif
+                </div>
                 <div><p class="text-[10px] uppercase text-slate-500">Released By</p><p class="mt-1 text-[12px]">{{ $transaction->released_by }}</p></div>
                 <div><p class="text-[10px] uppercase text-slate-500">Received By</p><p class="mt-1 text-[12px]">{{ $transaction->received_by }}</p></div>
             @endif

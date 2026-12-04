@@ -118,6 +118,9 @@ class StockTransactionControllerTest extends TestCase
             'stock_before' => 10,
             'stock_after' => 6,
         ]);
+        $this->get(route('admin.stock-out.show', $transaction))
+            ->assertSee('Source')
+            ->assertSee('Standalone');
     }
 
     public function test_stock_out_rejects_quantity_above_available_stock_without_partial_changes(): void

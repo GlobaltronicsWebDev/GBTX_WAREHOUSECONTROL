@@ -71,6 +71,10 @@ class DeliveryReceiptTest extends TestCase
         $this->get(route('admin.delivery-receipts.show', $receipt))
             ->assertSee($receipt->stockTransaction->reference_number)
             ->assertSee('Released')->assertDontSee('Draft — not released');
+        $this->get(route('admin.stock-out.show', $receipt->stockTransaction))
+            ->assertSee('Delivery Receipt '.$receipt->number)
+            ->assertSee(route('admin.delivery-receipts.show', $receipt))
+            ->assertDontSee('Standalone');
 
         $this->from(route('admin.delivery-receipts.show', $receipt))
             ->post(route('admin.delivery-receipts.release', $receipt))

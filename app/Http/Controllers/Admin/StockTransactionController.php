@@ -100,9 +100,14 @@ class StockTransactionController extends Controller
         $type = $this->transactionType($request);
         abort_unless($transaction->type === $type, 404);
 
+        $transaction->load(['creator', 'lines']);
+        if ($type === 'out') {
+            $transaction->load('deliveryReceipt');
+        }
+
         return view('admin.stock-transactions.show', [
             'type' => $type,
-            'transaction' => $transaction->load(['creator', 'lines']),
+            'transaction' => $transaction,
         ]);
     }
 
