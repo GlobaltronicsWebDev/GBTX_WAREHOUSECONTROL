@@ -2,8 +2,6 @@
 
 @php
     $transactionLabel = $type === 'in' ? 'Stock In' : 'Stock Out';
-    $partyLabel = $type === 'in' ? 'Supplier' : 'Department / Customer';
-    $partyValue = $type === 'in' ? $transaction->supplier_name : $transaction->department_customer;
 @endphp
 
 @section('title', $transactionLabel.' '.$transaction->reference_number)
@@ -40,11 +38,10 @@
 
         <section class="grid gap-3 border border-[#E5E7EB] bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
             <div><p class="text-[10px] uppercase text-slate-500">Reference Number</p><p class="mt-1 font-mono text-[12px] font-medium">{{ $transaction->reference_number }}</p></div>
-            <div><p class="text-[10px] uppercase text-slate-500">{{ $partyLabel }}</p><p class="mt-1 text-[12px]">{{ $partyValue ?: '—' }}</p></div>
             @if ($type === 'in')
-                <div><p class="text-[10px] uppercase text-slate-500">Purchase Order Number</p><p class="mt-1 text-[12px]">{{ $transaction->purchase_order_number ?: '—' }}</p></div>
                 <div><p class="text-[10px] uppercase text-slate-500">Received By</p><p class="mt-1 text-[12px]">{{ $transaction->received_by }}</p></div>
             @else
+                <div><p class="text-[10px] uppercase text-slate-500">Department / Customer</p><p class="mt-1 text-[12px]">{{ $transaction->department_customer ?: '—' }}</p></div>
                 <div><p class="text-[10px] uppercase text-slate-500">Request Number</p><p class="mt-1 text-[12px]">{{ $transaction->request_number ?: '—' }}</p></div>
                 <div>
                     <p class="text-[10px] uppercase text-slate-500">Source</p>
@@ -60,6 +57,24 @@
             <div><p class="text-[10px] uppercase text-slate-500">Recorded By</p><p class="mt-1 text-[12px]">{{ $transaction->creator?->name ?: '—' }}</p></div>
             <div class="sm:col-span-2 lg:col-span-3"><p class="text-[10px] uppercase text-slate-500">{{ $type === 'in' ? 'Remarks' : 'Purpose / Remarks' }}</p><p class="mt-1 whitespace-pre-line text-[12px]">{{ $transaction->remarks ?: '—' }}</p></div>
         </section>
+
+        @if ($type === 'in')
+            <section class="border border-[#E5E7EB] bg-white">
+                <h2 class="border-b border-[#E5E7EB] px-4 py-3 text-[12px] font-semibold">Source Details</h2>
+                <div class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div><p class="text-[10px] uppercase text-slate-500">Supplier</p><p class="mt-1 text-[12px]">{{ $transaction->supplier_name ?: '—' }}</p></div>
+                    <div><p class="text-[10px] uppercase text-slate-500">Purchase Order Number</p><p class="mt-1 text-[12px]">{{ $transaction->purchase_order_number ?: 'Not provided' }}</p></div>
+                    <div class="print-hidden">
+                        <p class="text-[10px] uppercase text-slate-500">Attachment</p>
+                        @if ($transaction->attachment_path)
+                            <a href="{{ route('admin.stock-in.attachment', $transaction) }}" class="mt-1 block text-[12px] text-[#2563EB] underline">Download transaction attachment</a>
+                        @else
+                            <p class="mt-1 text-[12px]">Not provided</p>
+                        @endif
+                    </div>
+                </div>
+            </section>
+        @endif
 
         <section class="border border-[#E5E7EB] bg-white">
             <h2 class="border-b border-[#E5E7EB] px-4 py-3 text-[12px] font-semibold">Products</h2>
@@ -91,7 +106,7 @@
             </div>
         </section>
 
-        @if ($transaction->attachment_path)
+        @if ($type === 'out' && $transaction->attachment_path)
             <p class="print-hidden text-[11px]"><a href="{{ route('admin.stock-'.$type.'.attachment', $transaction) }}" class="text-[#2563EB] underline">Download transaction attachment</a></p>
         @endif
     </div>

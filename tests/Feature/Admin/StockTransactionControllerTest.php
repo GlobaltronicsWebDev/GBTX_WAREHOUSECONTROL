@@ -81,6 +81,31 @@ class StockTransactionControllerTest extends TestCase
             'stock_after' => 13,
         ]);
         Storage::disk('local')->assertExists($transaction->attachment_path);
+        $this->get(route('admin.stock-in.show', $transaction))
+            ->assertSee('Source Details')
+            ->assertSee('Example Supplier')
+            ->assertSee('PO-928')
+            ->assertSee('Download transaction attachment')
+            ->assertSee(route('admin.stock-in.attachment', $transaction));
+    }
+
+    public function test_stock_in_source_details_show_when_optional_fields_are_not_provided(): void
+    {
+        $user = User::factory()->create();
+        $transaction = StockTransaction::query()->create([
+            'reference_number' => 'SI-2026-000001',
+            'type' => 'in',
+            'transaction_date' => '2026-11-28',
+            'supplier_name' => 'Example Supplier',
+            'received_by' => 'Warehouse Clerk',
+            'created_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)->get(route('admin.stock-in.show', $transaction))
+            ->assertSee('Source Details')
+            ->assertSee('Example Supplier')
+            ->assertSee('Not provided')
+            ->assertDontSee('Download transaction attachment');
     }
 
     public function test_stock_out_deducts_all_balances_and_records_both_handlers(): void
