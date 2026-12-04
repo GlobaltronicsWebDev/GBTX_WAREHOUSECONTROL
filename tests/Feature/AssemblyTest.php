@@ -84,6 +84,7 @@ class AssemblyTest extends TestCase
         $this->assertSame(0, $finished->fresh()->available_qty);
         $this->assertSame('draft', $assembly->fresh()->status);
         $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertDatabaseCount('transaction_notifications', 0);
         $this->assertFalse(AuditLog::query()->where('subject_type', StockTransaction::class)->exists());
     }
 
@@ -159,6 +160,7 @@ class AssemblyTest extends TestCase
         $this->assertSame(10, $part->fresh()->available_qty);
         $this->assertSame(4294967295, $finished->fresh()->available_qty);
         $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertDatabaseCount('transaction_notifications', 0);
         $this->assertFalse(AuditLog::query()->where('subject_type', StockTransaction::class)->exists());
         $this->assertSame('draft', $assembly->fresh()->status);
     }
@@ -322,6 +324,12 @@ class AssemblyTest extends TestCase
             $this->assertDatabaseHas('transaction_notifications', [
                 'user_id' => $recipient->id, 'type' => 'assembly_released', 'reference_id' => (string) $assembly->id,
             ]);
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id, 'type' => 'stock_in', 'reference_id' => (string) $assembly->fresh()->stock_in_id,
+            ]);
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id, 'type' => 'stock_out', 'reference_id' => (string) $assembly->fresh()->stock_out_id,
+            ]);
         }
         $this->assertDatabaseMissing('transaction_notifications', ['user_id' => $other->id, 'type' => 'assembly_released']);
         $part->update(['available_qty' => 11, 'on_hand' => 11, 'total_on_hand' => 11]);
@@ -336,7 +344,7 @@ class AssemblyTest extends TestCase
         $this->view('admin.assemblies.pdf', [
             'assembly' => $assembly->fresh()->load(['stockIn.lines.inventoryItem', 'stockOut.lines.inventoryItem']),
         ])->assertSeeInOrder(['Part (PCS)', '-3', '10', '7', '11']);
-        $notification = TransactionNotification::query()->where('user_id', $staff->id)->firstOrFail();
+        $notification = TransactionNotification::query()->where('user_id', $staff->id)->where('type', 'assembly_released')->firstOrFail();
         $this->post(route('admin.notifications.read', $notification))->assertRedirect();
         $this->assertDatabaseHas('transaction_notifications', ['user_id' => $staff->id, 'is_read' => true]);
         $this->assertDatabaseHas('transaction_notifications', ['user_id' => $admin->id, 'is_read' => false]);

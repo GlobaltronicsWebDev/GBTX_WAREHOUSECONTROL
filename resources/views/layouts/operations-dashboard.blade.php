@@ -330,22 +330,22 @@
 
                 <div class="flex items-center gap-1.5">
                     <div id="notificationMenuRoot" class="relative">
-                        <button type="button" id="notificationMenuToggle" class="relative flex h-8 w-8 items-center justify-center rounded-sm text-slate-500 hover:bg-[#F8F9FA] hover:text-[#2563EB]" aria-label="Open SRF notifications" aria-controls="notificationMenu" aria-expanded="false">
+                        <button type="button" id="notificationMenuToggle" class="relative flex h-8 w-8 items-center justify-center rounded-sm text-slate-500 hover:bg-[#F8F9FA] hover:text-[#2563EB]" aria-label="Open notifications" aria-controls="notificationMenu" aria-expanded="false">
                             <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                             </svg>
-                            @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count() > 0)
-                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min(($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count(), 99) }}</span>
+                            @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count() > 0)
+                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min(($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count(), 99) }}</span>
                             @endif
                         </button>
 
-                        <div id="notificationMenu" class="absolute right-0 top-full z-50 mt-2 hidden w-[min(22rem,calc(100vw-2rem))] border border-[#E5E7EB] bg-white" aria-label="SRF notifications">
+                        <div id="notificationMenu" class="absolute right-0 top-full z-50 mt-2 hidden w-[min(22rem,calc(100vw-2rem))] border border-[#E5E7EB] bg-white" aria-label="Notifications">
                             <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2.5">
                                 <div>
-                                    <p class="text-[12px] font-semibold text-slate-900">SRF Notifications</p>
-                                    <p class="text-[10px] text-slate-500">Requests and approval status updates</p>
+                                    <p class="text-[12px] font-semibold text-slate-900">Notifications</p>
+                                    <p class="text-[10px] text-slate-500">Stock movements, assemblies and SRF updates</p>
                                 </div>
-                                @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) > 0)
+                                @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) > 0)
                                     <form method="POST" action="{{ route('admin.notifications.markAllRead') }}">
                                         @csrf
                                         <button type="submit" class="text-[10px] font-medium text-[#2563EB] hover:underline">Mark all read</button>
@@ -354,6 +354,25 @@
                             </div>
 
                             <div class="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto">
+                                @if (($headerStockNotifications ?? collect())->isNotEmpty())
+                                    <p class="px-3 py-2 text-[11px] font-semibold">Stock movement notifications</p>
+                                    @foreach ($headerStockNotifications as $notification)
+                                        <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
+                                            @if (ctype_digit((string) $notification->reference_id))
+                                                <a href="{{ route($notification->type === 'stock_in' ? 'admin.stock-in.show' : 'admin.stock-out.show', $notification->reference_id) }}" class="text-[11px] font-medium text-[#2563EB] underline">{{ $notification->title }}</a>
+                                            @else
+                                                <p class="text-[11px] font-medium">{{ $notification->title }}</p>
+                                            @endif
+                                            <p class="mt-1 text-[10px] text-slate-500">{{ $notification->message }}</p>
+                                            @unless ($notification->is_read)
+                                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-[9px] font-medium text-[#2563EB] hover:underline">Mark read</button>
+                                                </form>
+                                            @endunless
+                                        </div>
+                                    @endforeach
+                                @endif
                                 @if (($headerAssemblyNotifications ?? collect())->isNotEmpty())
                                     <p class="px-3 py-2 text-[11px] font-semibold">Assembly notifications</p>
                                     @foreach ($headerAssemblyNotifications as $notification)

@@ -3,17 +3,67 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\InventoryItem;
+use App\Models\Role;
 use App\Models\StockTransaction;
+use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class StockTransactionControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith(['in'])]
+    #[TestWith(['out'])]
+    public function test_stock_movement_notifies_warehouse_recipients_and_can_be_read_independently(string $type): void
+    {
+        $actor = User::factory()->create();
+        $admin = User::factory()->create();
+        $staff = User::factory()->create();
+        $other = User::factory()->create();
+        $adminRole = Role::factory()->create(['slug' => 'admin']);
+        $admin->roles()->attach($adminRole);
+        $actor->roles()->attach($adminRole);
+        $staff->roles()->attach(Role::factory()->create(['slug' => 'warehouse-staff']));
+        $item = $this->inventoryItem(WarehouseLocation::factory()->create(), ['item_description' => 'LED panel']);
+        $data = $type === 'in'
+            ? [
+                'transaction_date' => '2026-11-28', 'supplier_name' => 'Demo supplier', 'received_by' => 'Clerk',
+                'lines' => [['inventory_item_id' => $item->id, 'quantity' => 3, 'unit_of_measurement' => 'PCS']],
+            ]
+            : $this->stockOutData($item, 3);
+        config(['audit.enabled' => true]);
+
+        $this->actingAs($actor)->post(route("admin.stock-{$type}.store"), $data)->assertRedirect();
+        $transaction = StockTransaction::query()->firstOrFail();
+        foreach ([$actor, $admin, $staff] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id, 'actor_id' => $actor->id, 'type' => "stock_{$type}",
+                'reference_id' => (string) $transaction->id, 'is_read' => false,
+            ]);
+        }
+        $this->assertDatabaseCount('transaction_notifications', 3);
+        $this->assertDatabaseMissing('transaction_notifications', ['user_id' => $other->id, 'type' => "stock_{$type}"]);
+        $notification = TransactionNotification::query()->where('user_id', $staff->id)->where('type', "stock_{$type}")->firstOrFail();
+        $expectedMessage = $type === 'in'
+            ? 'LED panel: +3 PCS; available after: 13 PCS.'
+            : 'LED panel: -3 PCS; available after: 7 PCS.';
+        $this->actingAs($staff)->get(route("admin.stock-{$type}.show", $transaction))
+            ->assertSee('Stock movement notifications')
+            ->assertSee($transaction->reference_number)
+            ->assertSee($expectedMessage)
+            ->assertSee(route("admin.stock-{$type}.show", $transaction));
+        $this->post(route('admin.notifications.read', $notification))->assertRedirect();
+        $this->assertDatabaseHas('transaction_notifications', ['id' => $notification->id, 'is_read' => true]);
+        $this->assertDatabaseHas('transaction_notifications', ['user_id' => $admin->id, 'type' => "stock_{$type}", 'is_read' => false]);
+        $this->actingAs($other)->get(route("admin.stock-{$type}.show", $transaction))
+            ->assertDontSee('Stock movement notifications');
+    }
 
     public function test_stock_in_saves_multiple_lines_and_increases_all_inventory_balances(): void
     {
@@ -79,6 +129,10 @@ class StockTransactionControllerTest extends TestCase
             'unit_of_measurement' => 'PCS',
             'stock_before' => 8,
             'stock_after' => 13,
+        ]);
+        $this->assertDatabaseHas('transaction_notifications', [
+            'user_id' => $user->id, 'type' => 'stock_in',
+            'message' => '2 products recorded. View the transaction for quantities and stock balances.',
         ]);
         Storage::disk('local')->assertExists($transaction->attachment_path);
         $this->get(route('admin.stock-in.show', $transaction))
@@ -199,6 +253,7 @@ class StockTransactionControllerTest extends TestCase
 
         $this->assertDatabaseCount('stock_transactions', 0);
         $this->assertDatabaseCount('stock_transaction_lines', 0);
+        $this->assertDatabaseCount('transaction_notifications', 0);
         $this->assertDatabaseHas('inventory_items', [
             'id' => $firstItem->id,
             'on_hand' => 10,

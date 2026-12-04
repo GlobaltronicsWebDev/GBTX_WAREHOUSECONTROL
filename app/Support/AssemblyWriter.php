@@ -149,11 +149,7 @@ class AssemblyWriter
             ])->saveOrFail();
 
             $finishedLine = $in->lines()->firstOrFail();
-            $recipients = User::query()->where(function ($query) use ($user): void {
-                $query->whereKey($user->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('slug', [
-                    'it-admin', 'warehouse-admin', 'admin', 'warehouse-staff', 'staff',
-                ]));
-            })->get();
+            $recipients = User::query()->warehouseNotificationRecipients($user->id)->get();
             foreach ($recipients as $recipient) {
                 TransactionNotification::log(
                     title: 'Assembly #'.$assembly->id.' released',

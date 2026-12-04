@@ -320,7 +320,7 @@ class DashboardController extends Controller
             403
         );
 
-        $notification->update(['is_read' => true]);
+        DB::transaction(fn () => $notification->update(['is_read' => true]));
 
         return back()->with('status', 'Notification marked as read.');
     }

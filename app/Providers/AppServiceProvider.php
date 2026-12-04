@@ -114,6 +114,15 @@ class AppServiceProvider extends ServiceProvider
                         ->where('type', 'assembly_released')
                         ->where('is_read', false)
                         ->count();
+                    $stockNotifications = TransactionNotification::where('user_id', $userId)
+                        ->whereIn('type', ['stock_in', 'stock_out'])
+                        ->latest()
+                        ->take(10)
+                        ->get();
+                    $unreadStockCount = TransactionNotification::where('user_id', $userId)
+                        ->whereIn('type', ['stock_in', 'stock_out'])
+                        ->where('is_read', false)
+                        ->count();
                     $user = Auth::user();
                     $pendingSrfApprovals = $user instanceof User && $user->canApproveSrf()
                         ? SrfRequisition::whereIn('status', ['pending', 'for_approval'])
@@ -138,6 +147,8 @@ class AppServiceProvider extends ServiceProvider
                         'headerSrfNotifications' => $srfNotifications,
                         'headerAssemblyNotifications' => $assemblyNotifications,
                         'unreadAssemblyNotificationCount' => $unreadAssemblyCount,
+                        'headerStockNotifications' => $stockNotifications,
+                        'unreadStockNotificationCount' => $unreadStockCount,
                         'pendingSrfApprovals' => $pendingSrfApprovals,
                         'onlineUsersCount' => $onlineUsersCount,
                     ]);

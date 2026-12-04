@@ -977,8 +977,8 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($joshua)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Open SRF notifications')
-            ->assertSee('SRF Notifications')
+            ->assertSee('Open notifications')
+            ->assertSee('Notifications')
             ->assertSee('SRF-NOTIFY-001');
     }
 

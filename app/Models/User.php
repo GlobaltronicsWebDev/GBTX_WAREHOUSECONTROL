@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -40,6 +41,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class)->withTimestamps();
+    }
+
+    public function scopeWarehouseNotificationRecipients(Builder $query, int $actorId): void
+    {
+        $query->where(function (Builder $query) use ($actorId): void {
+            $query->whereKey($actorId)->orWhereHas('roles', fn (Builder $roles) => $roles->whereIn('slug', [
+                'it-admin', 'warehouse-admin', 'admin', 'warehouse-staff', 'staff',
+            ]));
+        });
     }
 
     /**

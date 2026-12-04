@@ -68,6 +68,9 @@ class DeliveryReceiptTest extends TestCase
             'stock_transaction_id' => $receipt->stock_transaction_id,
             'inventory_item_id' => $item->id, 'quantity' => 4, 'stock_before' => 8, 'stock_after' => 4,
         ]);
+        $this->assertDatabaseHas('transaction_notifications', [
+            'user_id' => $user->id, 'type' => 'stock_out', 'reference_id' => (string) $receipt->stock_transaction_id,
+        ]);
         $this->get(route('admin.delivery-receipts.show', $receipt))
             ->assertSee($receipt->stockTransaction->reference_number)
             ->assertSee('Released')->assertDontSee('Draft — not released');
