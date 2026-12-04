@@ -160,7 +160,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/delivery-receipts/{delivery_receipt}/release', [DeliveryReceiptController::class, 'release'])->name('delivery-receipts.release');
     Route::resource('delivery-receipts', DeliveryReceiptController::class)->except(['destroy']);
     Route::post('/assemblies/{assembly}/release', [AssemblyController::class, 'release'])->name('assemblies.release');
-    Route::resource('assemblies', AssemblyController::class)->only(['index', 'create', 'store', 'show']);
+    Route::get('/assemblies/{assembly}/pdf', [AssemblyController::class, 'pdf'])->name('assemblies.pdf');
+    Route::resource('assemblies', AssemblyController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::prefix('stock-in')->name('stock-in.')->group(function () {
         Route::get('/', [StockTransactionController::class, 'index'])->defaults('transactionType', 'in')->name('index');
         Route::get('/create', [StockTransactionController::class, 'create'])->defaults('transactionType', 'in')->name('create');

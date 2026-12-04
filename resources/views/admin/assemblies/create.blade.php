@@ -1,13 +1,19 @@
 @extends('layouts.operations-dashboard')
-@section('title', 'New Assembly')
-@section('breadcrumb', 'Inventory / Assemblies / New')
+@section('title', $assembly ? 'Edit Assembly' : 'New Assembly')
+@section('breadcrumb', 'Inventory / Assemblies / '.($assembly ? 'Edit' : 'New'))
 @section('content')
     @php
-        $parts = old('parts');
+        $defaultParts = $assembly ? $assembly->parts->map(fn ($part) => [
+            'inventory_item_id' => $part->inventory_item_id,
+            'quantity' => $part->quantity,
+            'source_stock_transaction_line_id' => $part->source_stock_transaction_line_id,
+        ])->all() : [];
+        $parts = old('parts', $defaultParts);
         $parts = is_array($parts) ? array_values(array_filter($parts, 'is_array')) : [];
         $itemsById = $items->keyBy('id');
         $sourcesById = $sources->keyBy('id');
-        $finishedId = is_scalar(old('finished_inventory_item_id')) ? (string) old('finished_inventory_item_id') : '';
+        $oldFinishedId = old('finished_inventory_item_id', $assembly?->finished_inventory_item_id);
+        $finishedId = is_scalar($oldFinishedId) ? (string) $oldFinishedId : '';
         $finishedItem = $itemsById->get($finishedId);
         $itemOptions = $items->map(fn ($item) => [
             'id' => $item->id,
@@ -22,15 +28,19 @@
         ]);
     @endphp
     <div class="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-5">
-        <h1 class="text-[20px] font-semibold">New Assembly</h1>
+        <h1 class="text-[20px] font-semibold">{{ $assembly ? 'Edit Assembly #'.$assembly->id : 'New Assembly' }}</h1>
         <p class="text-[12px] text-slate-500">Saving a draft does not move stock. Declared sources are not validated batch allocations.</p>
         @if ($errors->any())
             <div role="alert" class="border border-red-200 bg-red-50 p-3 text-[12px] text-red-700">
                 <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
             </div>
         @endif
-        <form method="POST" action="{{ route('admin.assemblies.store') }}" class="space-y-4 border border-[#E5E7EB] bg-white p-4">
+        <form method="POST" action="{{ $assembly ? route('admin.assemblies.update', $assembly) : route('admin.assemblies.store') }}" class="space-y-4 border border-[#E5E7EB] bg-white p-4">
             @csrf
+            @if ($assembly) @method('PUT') @endif
+            <label class="block text-[11px]">Assembly name (optional)
+                <input type="text" name="name" maxlength="255" value="{{ old('name', $assembly?->name) }}" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
+            </label>
             <label class="block text-[11px]">Search finished inventory item
                 <input id="assembly-finished-search" type="search" autocomplete="off" placeholder="Search item, SKU or tag" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
             </label>
@@ -44,7 +54,7 @@
             </label>
             <p id="assembly-finished-results" role="status" class="text-[11px] text-slate-500"></p>
             <label class="block text-[11px]">Finished quantity
-                <input type="number" min="1" max="4294967295" name="quantity" value="{{ old('quantity', 1) }}" required class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
+                <input type="number" min="1" max="4294967295" name="quantity" value="{{ old('quantity', $assembly?->quantity ?? 1) }}" required class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
             </label>
             <h2 class="text-[12px] font-semibold">Parts</h2>
             <label class="block text-[11px]">Search part

@@ -10,7 +10,7 @@
         <div class="border border-[#E5E7EB] bg-white">
             @forelse ($assemblies as $assembly)
                 <a href="{{ route('admin.assemblies.show', $assembly) }}" class="block border-b border-[#E5E7EB] px-4 py-3 text-[12px] text-[#2563EB]">
-                    Assembly #{{ $assembly->id }} · {{ $assembly->finishedItem?->item_description ?: 'Unavailable item' }} · {{ ucfirst($assembly->status) }}
+                    Assembly #{{ $assembly->id }}@if ($assembly->name) · {{ $assembly->name }}@endif · {{ $assembly->finishedItem?->item_description ?: 'Unavailable item' }} · {{ ucfirst($assembly->status) }}
                 </a>
             @empty
                 <p class="p-4 text-[12px] text-slate-500">No assemblies recorded.</p>

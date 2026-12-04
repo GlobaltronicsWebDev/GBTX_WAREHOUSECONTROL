@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Assembly;
 use App\Models\InventoryItem;
 use App\Models\StockTransactionLine;
+use App\Models\TransactionNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,28 +18,10 @@ class AssemblyWriter
     public function create(array $validated, User $user): Assembly
     {
         return DB::transaction(function () use ($validated, $user): Assembly {
-            foreach ($validated['parts'] as $index => $part) {
-                if ((int) $part['inventory_item_id'] === (int) $validated['finished_inventory_item_id']) {
-                    throw ValidationException::withMessages([
-                        "parts.{$index}.inventory_item_id" => 'The finished item cannot also be a part.',
-                    ]);
-                }
-
-                if (! empty($part['source_stock_transaction_line_id'])) {
-                    $sourceExists = StockTransactionLine::query()
-                        ->whereKey($part['source_stock_transaction_line_id'])
-                        ->where('inventory_item_id', $part['inventory_item_id'])
-                        ->whereHas('transaction', fn ($query) => $query->where('type', 'in'))
-                        ->exists();
-                    if (! $sourceExists) {
-                        throw ValidationException::withMessages([
-                            "parts.{$index}.source_stock_transaction_line_id" => 'Select a Stock In line for this part.',
-                        ]);
-                    }
-                }
-            }
+            $this->validateParts($validated);
 
             $assembly = Assembly::query()->create([
+                'name' => $validated['name'] ?? null,
                 'finished_inventory_item_id' => $validated['finished_inventory_item_id'],
                 'quantity' => $validated['quantity'],
                 'created_by' => $user->id,
@@ -47,6 +30,72 @@ class AssemblyWriter
 
             return $assembly;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function update(Assembly $assembly, array $validated): Assembly
+    {
+        return DB::transaction(function () use ($assembly, $validated): Assembly {
+            $assembly = Assembly::query()->lockForUpdate()->findOrFail($assembly->id);
+            abort_unless($assembly->status === 'draft', 403, 'Only draft assemblies can be edited.');
+            $this->validateParts($validated);
+            $assembly->fill([
+                'name' => $validated['name'] ?? null,
+                'finished_inventory_item_id' => $validated['finished_inventory_item_id'],
+                'quantity' => $validated['quantity'],
+            ])->saveOrFail();
+
+            $existing = $assembly->parts()->get()->keyBy('inventory_item_id');
+            $requestedIds = collect($validated['parts'])->pluck('inventory_item_id')->map(fn ($id) => (int) $id);
+            foreach ($existing as $part) {
+                if (! $requestedIds->contains((int) $part->inventory_item_id)) {
+                    $part->delete();
+                }
+            }
+            foreach ($validated['parts'] as $part) {
+                $attributes = [
+                    'quantity' => $part['quantity'],
+                    'source_stock_transaction_line_id' => $part['source_stock_transaction_line_id'] ?? null,
+                ];
+                $existingPart = $existing->get((int) $part['inventory_item_id']);
+                if ($existingPart) {
+                    $existingPart->fill($attributes)->saveOrFail();
+                } else {
+                    $assembly->parts()->create(['inventory_item_id' => $part['inventory_item_id']] + $attributes);
+                }
+            }
+
+            return $assembly;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function validateParts(array $validated): void
+    {
+        foreach ($validated['parts'] as $index => $part) {
+            if ((int) $part['inventory_item_id'] === (int) $validated['finished_inventory_item_id']) {
+                throw ValidationException::withMessages([
+                    "parts.{$index}.inventory_item_id" => 'The finished item cannot also be a part.',
+                ]);
+            }
+
+            if (! empty($part['source_stock_transaction_line_id'])) {
+                $sourceExists = StockTransactionLine::query()
+                    ->whereKey($part['source_stock_transaction_line_id'])
+                    ->where('inventory_item_id', $part['inventory_item_id'])
+                    ->whereHas('transaction', fn ($query) => $query->where('type', 'in'))
+                    ->exists();
+                if (! $sourceExists) {
+                    throw ValidationException::withMessages([
+                        "parts.{$index}.source_stock_transaction_line_id" => 'Select a Stock In line for this part.',
+                    ]);
+                }
+            }
+        }
     }
 
     public function release(Assembly $assembly, User $user, StockTransactionWriter $stockWriter): Assembly
@@ -98,6 +147,23 @@ class AssemblyWriter
                 'stock_out_id' => $out->id,
                 'stock_in_id' => $in->id,
             ])->saveOrFail();
+
+            $finishedLine = $in->lines()->firstOrFail();
+            $recipients = User::query()->where(function ($query) use ($user): void {
+                $query->whereKey($user->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('slug', [
+                    'it-admin', 'warehouse-admin', 'admin', 'warehouse-staff', 'staff',
+                ]));
+            })->get();
+            foreach ($recipients as $recipient) {
+                TransactionNotification::log(
+                    title: 'Assembly #'.$assembly->id.' released',
+                    message: $finishedLine->product_name.': +'.$finishedLine->quantity.'; stock after release: '.$finishedLine->stock_after.' '.$finishedLine->unit_of_measurement.'. View assembly for all stock changes.',
+                    type: 'assembly_released',
+                    referenceId: (string) $assembly->id,
+                    actor: $user,
+                    targetUserId: $recipient->id,
+                );
+            }
 
             return $assembly;
         });

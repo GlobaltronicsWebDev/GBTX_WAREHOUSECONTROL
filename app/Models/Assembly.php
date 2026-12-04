@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Assembly extends Model
 {
-    protected $fillable = ['finished_inventory_item_id', 'quantity', 'created_by'];
+    protected $fillable = ['name', 'finished_inventory_item_id', 'quantity', 'created_by'];
 
     protected function casts(): array
     {
