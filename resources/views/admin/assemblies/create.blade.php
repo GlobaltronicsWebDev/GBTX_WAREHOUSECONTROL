@@ -12,7 +12,8 @@
         $itemOptions = $items->map(fn ($item) => [
             'id' => $item->id,
             'label' => $item->item_description.' ('.$item->unit_of_measurement.')',
-            'search' => implode(' ', [$item->item_description, $item->unit_of_measurement, $item->po_sku_number, $item->tag_number]),
+            'sku' => $item->po_sku_number,
+            'tag' => $item->tag_number,
         ]);
         $sourceOptions = $sources->map(fn ($source) => [
             'id' => $source->id,
@@ -85,8 +86,11 @@
 @endsection
 @push('scripts')
     <script>
-        const assemblyItems = {{ Illuminate\Support\Js::from($itemOptions) }};
-        const assemblySources = {{ Illuminate\Support\Js::from($sourceOptions) }};
+        const assemblyItems = @json($itemOptions).map(item => ({
+            ...item,
+            search: `${item.label} ${item.sku || ''} ${item.tag || ''}`.toLocaleLowerCase(),
+        }));
+        const assemblySources = @json($sourceOptions);
         const assemblyParts = document.getElementById('assembly-parts');
         const partsTable = document.getElementById('assembly-parts-table');
         const emptyParts = document.getElementById('assembly-parts-empty');
@@ -104,7 +108,7 @@
         function renderItemOptions(select, search, results, preserveSelection = false) {
             const selected = preserveSelection ? select.value : '';
             const term = search.value.trim().toLocaleLowerCase();
-            const matches = assemblyItems.filter(item => item.search.toLocaleLowerCase().includes(term));
+            const matches = assemblyItems.filter(item => item.search.includes(term));
             const visible = matches.slice(0, 50);
             const selectedItem = selected && assemblyItems.find(item => String(item.id) === selected);
             if (selectedItem && !visible.some(item => String(item.id) === selected)) {

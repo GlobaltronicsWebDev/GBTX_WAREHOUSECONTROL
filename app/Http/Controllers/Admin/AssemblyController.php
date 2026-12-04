@@ -26,7 +26,8 @@ class AssemblyController extends Controller
     public function create(): View
     {
         $this->ensureEnabled();
-        $items = InventoryItem::query()->whereNotNull('warehouse_location_id')->orderBy('item_description')->get();
+        $items = InventoryItem::query()->whereNotNull('warehouse_location_id')->orderBy('item_description')
+            ->get(['id', 'item_description', 'unit_of_measurement', 'po_sku_number', 'tag_number']);
         $sources = StockTransactionLine::query()
             ->whereHas('transaction', fn ($query) => $query->where('type', 'in'))
             ->with('transaction')

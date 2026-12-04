@@ -192,9 +192,22 @@ class AssemblyTest extends TestCase
         $this->get(route('admin.assemblies.create'))
             ->assertSee('First part (PCS)')
             ->assertSee('Second part (PCS)')
+            ->assertSee('value="'.$finished->id.'" selected', false)
             ->assertSee('name="parts[0][quantity]" value="2"', false)
             ->assertSee('name="parts[1][quantity]" value="3"', false);
         $this->assertDatabaseCount('assemblies', 0);
+    }
+
+    public function test_item_search_data_does_not_inject_html_into_the_page(): void
+    {
+        config(['assembly.enabled' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $this->item($warehouse, '<script>alert(1)</script>', 1);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.assemblies.create'))
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false);
     }
 
     public function test_assemblies_are_disabled_by_default(): void
