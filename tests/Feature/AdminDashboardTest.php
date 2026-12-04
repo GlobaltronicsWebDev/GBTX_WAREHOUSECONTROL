@@ -990,20 +990,25 @@ class AdminDashboardTest extends TestCase
         ]))->assertUnprocessable()->assertJsonValidationErrors('warehouse');
     }
 
-    public function test_technical_srf_users_can_enter_items_manually_but_cannot_search_warehouse_inventory(): void
+    public function test_technical_srf_users_can_search_warehouse_inventory_and_enter_items_manually(): void
     {
         $user = User::factory()->create();
         $user->roles()->attach(Role::where('slug', 'technical')->first());
         $warehouse = WarehouseLocation::factory()->create();
+        $item = InventoryItem::create([
+            'warehouse_location_id' => $warehouse->id,
+            'item_description' => 'Panel for technical users',
+        ]);
 
         $this->actingAs($user)->get(route('admin.dashboard'))
             ->assertSee('Add to requested items')
-            ->assertDontSee('Search warehouse inventory');
+            ->assertSee('Search warehouse inventory')
+            ->assertSee($warehouse->name);
 
         $this->getJson(route('admin.operations.installation.srf.items', [
             'warehouse' => $warehouse->id,
             'search' => 'panel',
-        ]))->assertForbidden();
+        ]))->assertOk()->assertJsonPath('items.0.id', $item->id);
     }
 
     public function test_srf_inventory_search_limits_results_and_reports_more_matches(): void

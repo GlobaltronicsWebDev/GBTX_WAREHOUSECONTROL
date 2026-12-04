@@ -103,7 +103,7 @@ class DashboardController extends Controller
 
     private function canSearchSrfInventory(User $user): bool
     {
-        return $user->roles()->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])->exists();
+        return $user->isTechnical() || $user->roles()->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])->exists();
     }
 
     public function reports(): View
