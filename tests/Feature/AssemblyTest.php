@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\StockTransaction;
+use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -334,7 +335,7 @@ class AssemblyTest extends TestCase
         $this->view('admin.assemblies.pdf', [
             'assembly' => $assembly->fresh()->load(['stockIn.lines.inventoryItem', 'stockOut.lines.inventoryItem']),
         ])->assertSeeInOrder(['Part (PCS)', '-3', '10', '7', '11']);
-        $notification = \App\Models\TransactionNotification::query()->where('user_id', $staff->id)->firstOrFail();
+        $notification = TransactionNotification::query()->where('user_id', $staff->id)->firstOrFail();
         $this->post(route('admin.notifications.read', $notification))->assertRedirect();
         $this->assertDatabaseHas('transaction_notifications', ['user_id' => $staff->id, 'is_read' => true]);
         $this->assertDatabaseHas('transaction_notifications', ['user_id' => $admin->id, 'is_read' => false]);

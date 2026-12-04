@@ -28,6 +28,7 @@ class AssemblyController extends Controller
     public function create(): View
     {
         $this->ensureEnabled();
+
         return $this->form();
     }
 
