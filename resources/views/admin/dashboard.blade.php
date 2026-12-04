@@ -308,11 +308,10 @@
                             <label class="text-[11px] font-medium text-slate-600">Search warehouse inventory
                                 <input id="srfInventorySearch" type="search" maxlength="100" autocomplete="off" placeholder="Search item, model, SKU or tag" data-url="{{ route('admin.operations.installation.srf.items') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px]">
                             </label>
-                            <label class="text-[11px] font-medium text-slate-600 sm:col-span-2">Matching items
-                                <select id="srfInventoryResults" disabled class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px]">
-                                    <option value="">Select a warehouse and search for an item</option>
-                                </select>
-                            </label>
+                            <div class="sm:col-span-2">
+                                <p class="text-[11px] font-medium text-slate-600">Matching items</p>
+                                <div id="srfInventoryResults" aria-label="Matching inventory items" class="mt-1 max-h-40 overflow-y-auto border border-[#E5E7EB] bg-white" hidden></div>
+                            </div>
                             <p id="srfInventoryStatus" role="status" class="text-[10px] text-slate-500 sm:col-span-2">Warehouse is used for search only and is not saved with the SRF. Manual entry remains available.</p>
                         </div>
                         @endif
@@ -402,7 +401,6 @@
             const srfInventorySearch = document.getElementById('srfInventorySearch');
             const srfInventoryResults = document.getElementById('srfInventoryResults');
             const srfInventoryStatus = document.getElementById('srfInventoryStatus');
-            let srfInventoryItems = [];
             let srfSearchTimer;
             let srfSearchController;
             let srfSearchVersion = 0;
@@ -411,9 +409,8 @@
                 clearTimeout(srfSearchTimer);
                 srfSearchController?.abort();
                 const version = ++srfSearchVersion;
-                srfInventoryItems = [];
-                srfInventoryResults.replaceChildren(new Option('Select an item', ''));
-                srfInventoryResults.disabled = true;
+                srfInventoryResults.replaceChildren();
+                srfInventoryResults.hidden = true;
                 const search = srfInventorySearch.value.trim();
                 if (!srfWarehouse.value || !search) {
                     srfInventoryStatus.textContent = 'Select a warehouse and enter a search term. Manual entry remains available.';
@@ -436,15 +433,28 @@
                         if (version !== srfSearchVersion) {
                             return;
                         }
-                        srfInventoryItems = data.items;
-                        srfInventoryItems.forEach((item, index) => {
-                            const label = [item.model_pixel_pitch || item.item_description, item.po_sku_number, item.tag_number, item.sub_location].filter(Boolean).join(' · ');
-                            srfInventoryResults.add(new Option(label || `Item #${item.id}`, String(index)));
+                        data.items.forEach((item) => {
+                            const label = [item.model_pixel_pitch, item.item_description, item.po_sku_number, item.tag_number, item.sub_location].filter(Boolean).join(' · ');
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'block w-full border-b border-[#E5E7EB] px-2 py-2 text-left text-[12px] text-slate-700 hover:bg-[#F8F9FA] focus:bg-blue-50';
+                            button.textContent = label || `Item #${item.id}`;
+                            button.addEventListener('click', () => {
+                                document.getElementById('srfItemModel').value = item.model_pixel_pitch || item.item_description || '';
+                                document.getElementById('srfItemManufacturer').value = item.manufacturer || '';
+                                document.getElementById('srfItemDescription').value = item.item_description || '';
+                                document.getElementById('srfItemUom').value = item.unit_of_measurement || 'PCS';
+                                srfInventoryResults.replaceChildren();
+                                srfInventoryResults.hidden = true;
+                                srfInventoryStatus.textContent = 'Item selected. Review the details and add it to the request.';
+                                document.getElementById('srfItemQuantity').focus();
+                            });
+                            srfInventoryResults.appendChild(button);
                         });
-                        srfInventoryResults.disabled = srfInventoryItems.length === 0;
+                        srfInventoryResults.hidden = data.items.length === 0;
                         srfInventoryStatus.textContent = data.has_more
                             ? 'Showing the first 50 items. Refine your search for more specific results.'
-                            : `${srfInventoryItems.length} matching ${srfInventoryItems.length === 1 ? 'item' : 'items'}.`;
+                            : `${data.items.length} matching ${data.items.length === 1 ? 'item' : 'items'}.`;
                     } catch (error) {
                         if (error.name !== 'AbortError' && version === srfSearchVersion) {
                             srfInventoryStatus.textContent = 'Unable to search inventory. Please try again; manual entry is still available.';
@@ -455,16 +465,6 @@
 
             srfWarehouse.addEventListener('change', searchSrfInventory);
             srfInventorySearch.addEventListener('input', searchSrfInventory);
-            srfInventoryResults.addEventListener('change', () => {
-                if (srfInventoryResults.value === '') {
-                    return;
-                }
-                const item = srfInventoryItems[Number(srfInventoryResults.value)];
-                document.getElementById('srfItemModel').value = item.model_pixel_pitch || item.item_description || '';
-                document.getElementById('srfItemManufacturer').value = item.manufacturer || '';
-                document.getElementById('srfItemDescription').value = item.item_description || '';
-                document.getElementById('srfItemUom').value = item.unit_of_measurement || 'PCS';
-            });
             @endif
 
             function openInstallationSrfModal() {
