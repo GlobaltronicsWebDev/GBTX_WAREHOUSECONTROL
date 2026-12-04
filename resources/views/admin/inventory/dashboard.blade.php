@@ -184,36 +184,68 @@
             </div>
 
             <section class="min-w-0 border border-[#E5E7EB] bg-white" aria-labelledby="stockHealthHeading">
+                @php
+                    $stockHealthColors = [
+                        'In Stock' => ['class' => 'bg-emerald-500', 'color' => '#10b981'],
+                        'Low Stock' => ['class' => 'bg-amber-500', 'color' => '#f59e0b'],
+                        'Last Stock' => ['class' => 'bg-orange-500', 'color' => '#f97316'],
+                        'Out of Stock' => ['class' => 'bg-red-500', 'color' => '#ef4444'],
+                    ];
+                    $stockHealthGradient = '#f1f3f5';
+                    if ($totalItems > 0) {
+                        $stockHealthSegments = [];
+                        $cumulativeCount = 0;
+                        foreach ($stockHealthColors as $status => $color) {
+                            $start = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
+                            $cumulativeCount += $stockHealth[$status];
+                            $end = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
+                            $stockHealthSegments[] = $color['color'].' '.$start.'% '.$end.'%';
+                        }
+                        $stockHealthGradient = 'conic-gradient('.implode(', ', $stockHealthSegments).')';
+                    }
+                @endphp
                 <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2.5">
                     <h2 id="stockHealthHeading" class="text-[12px] font-semibold text-slate-800">Stock Health</h2>
-                    <a href="{{ route('admin.inventory.dashboard') }}#stockHealthHeading" class="border border-[#E5E7EB] px-2 py-1 text-[10px] text-slate-600 hover:text-[#2563EB]">Refresh</a>
+                    <form action="{{ route('admin.inventory.dashboard') }}" method="GET">
+                        <button type="submit" class="border border-[#E5E7EB] px-2 py-1 text-[10px] text-slate-600 hover:text-[#2563EB]">Refresh</button>
+                    </form>
                 </div>
                 <div class="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-around xl:flex-col xl:items-stretch 2xl:flex-row 2xl:items-center">
                     <div class="flex shrink-0 justify-center">
-                        <div class="flex h-32 w-32 items-center justify-center rounded-full border-[10px] border-[#F1F3F5]">
-                            <div class="text-center">
-                                <p class="font-mono text-[20px] font-semibold leading-6 tabular-nums">{{ $totalItems }}</p>
-                                <p class="mt-1 text-[9px] uppercase tracking-wide text-slate-400">Total Items</p>
+                        <div class="h-32 w-32 rounded-full p-[10px]" style="background: {{ $stockHealthGradient }}">
+                            <div class="flex h-full w-full items-center justify-center rounded-full bg-white">
+                                <div class="text-center">
+                                    <p class="font-mono text-[20px] font-semibold leading-6 tabular-nums">{{ $totalItems }}</p>
+                                    <p class="mt-1 text-[9px] uppercase tracking-wide text-slate-400">Total Items</p>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <dl class="min-w-0 flex-1 space-y-3">
-                        @foreach ([
-                            'In Stock' => 'bg-emerald-500',
-                            'Low Stock' => 'bg-amber-500',
-                            'Last Stock' => 'bg-orange-500',
-                            'Out of Stock' => 'bg-red-500',
-                        ] as $status => $indicatorColor)
-                            <div class="flex items-center gap-2 text-[11px]">
-                                <span class="h-2 w-2 shrink-0 rounded-full {{ $indicatorColor }}" aria-hidden="true"></span>
-                                <dt class="min-w-0 flex-1 truncate text-slate-600">{{ $status }}</dt>
-                                <dd class="w-6 text-right font-mono font-medium tabular-nums text-slate-800">{{ $stockHealth[$status] }}</dd>
-                                <dd class="w-9 text-right font-mono tabular-nums text-slate-500">{{ $totalItems > 0 ? round($stockHealth[$status] / $totalItems * 100, 1) : 0 }}%</dd>
+                        @foreach ($stockHealthColors as $status => $color)
+                            @php
+                                $percentage = $totalItems > 0 ? $stockHealth[$status] / $totalItems * 100 : 0;
+                                $percentageLabel = $percentage > 0 && $percentage < 0.1 ? '<0.1%' : round($percentage, 1).'%';
+                            @endphp
+                            <div class="text-[11px]">
+                                <div class="flex items-center gap-2">
+                                    <span class="h-2 w-2 shrink-0 rounded-full {{ $color['class'] }}" aria-hidden="true"></span>
+                                    <dt class="min-w-0 flex-1 text-slate-600">{{ $status }}</dt>
+                                    <dd class="text-right font-mono font-medium tabular-nums text-slate-800">{{ number_format($stockHealth[$status]) }} {{ $stockHealth[$status] === 1 ? 'item' : 'items' }}</dd>
+                                    <dd class="w-10 shrink-0 text-right font-mono tabular-nums text-slate-500">{{ $percentageLabel }}</dd>
+                                </div>
+                                <dd class="mt-1 break-words pl-4 text-slate-500">
+                                    @forelse ($stockHealthUnits[$status] as $unit)
+                                        {{ number_format($unit['quantity']) }} {{ $unit['unit'] }}{{ ! $loop->last ? ', ' : '' }}
+                                    @empty
+                                        No units
+                                    @endforelse
+                                </dd>
                             </div>
                         @endforeach
                     </dl>
                 </div>
-                <p class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-500">Based on available quantity: In Stock 6+, Low Stock 2–5, Last Stock 1, Out of Stock 0.</p>
+                <p class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-500">Items are grouped by available quantity: In Stock 6+, Low Stock 2–5, Last Stock 1, Out of Stock 0. Unit totals are available quantities grouped by measurement. Refresh after movements.</p>
             </section>
         </section>
     </div>

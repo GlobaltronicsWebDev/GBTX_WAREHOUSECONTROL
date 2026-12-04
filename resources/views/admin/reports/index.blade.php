@@ -15,6 +15,13 @@
         </section>
 
         <section class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4" aria-label="Available reports">
+            @if (config('audit.enabled') && Auth::user()->isAdmin())
+                <article class="flex min-h-32 flex-col border border-[#E5E7EB] bg-white p-4">
+                    <h2 class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Audit Log</h2>
+                    <p class="mt-2 text-[11px] text-slate-500">Recorded application changes; sensitive values are redacted.</p>
+                    <a href="{{ route('admin.reports.audit') }}" class="mt-auto pt-4 text-[10px] font-medium text-[#2563EB] hover:underline">View Audit Log</a>
+                </article>
+            @endif
             <article class="flex min-h-32 flex-col border border-[#E5E7EB] bg-white p-4">
                 <h1 class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Stock Movement Reports</h1>
                 <p class="mt-2 font-mono text-[25px] font-semibold leading-7 tabular-nums text-slate-800">{{ number_format($stockTransactionCount) }}</p>

@@ -54,7 +54,7 @@ class DeliveryReceiptWriter
             }
 
             $receipt->fill(Arr::except($validated, 'lines'))->saveOrFail();
-            $receipt->lines()->delete();
+            $receipt->lines()->get()->each->delete();
             $this->saveLines($receipt, $validated['lines']);
 
             return $receipt;

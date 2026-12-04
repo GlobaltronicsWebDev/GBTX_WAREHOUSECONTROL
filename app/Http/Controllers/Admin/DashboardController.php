@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\SrfRequisition;
 use App\Models\StockTransaction;
 use App\Models\TransactionNotification;
 use App\Models\User;
+use App\Models\WarehouseLocation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +20,11 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private const SRF_NOTIFICATION_RECIPIENT_EMAILS = [
+        'joshua.labios@globaltronics.net',
+        'ariel.moro@globaltronics.net',
+    ];
+
     public function index(): View
     {
         $srfRequisitions = SrfRequisition::with(['requester', 'verifier'])->latest()->get();
@@ -30,7 +38,15 @@ class DashboardController extends Controller
         }
 
         $distinctSrfCount = $groupedSrfRequisitions->count();
+        $user = Auth::user();
+        $canSearchSrfInventory = $user instanceof User && $this->canSearchSrfInventory($user);
         $userId = Auth::id();
+        $ownSrfRequisitions = $srfRequisitions->where('user_id', $userId);
+        $srfSuggestions = static fn (string $field) => $ownSrfRequisitions->pluck($field)
+            ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+            ->map(fn (string $value) => trim($value))
+            ->unique(fn (string $value) => mb_strtolower($value))
+            ->values();
         $notificationRecipients = fn ($query) => $query
             ->whereNull('user_id')
             ->orWhere('user_id', $userId);
@@ -61,7 +77,41 @@ class DashboardController extends Controller
             'unreadNotificationCount' => TransactionNotification::where($notificationRecipients)->where('is_read', false)->count(),
             'autoSrfNumber' => date('Y').' - '.str_pad($maxSequence + 1, 4, '0', STR_PAD_LEFT),
             'autoSsoNumber' => 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT),
+            'srfProjectSuggestions' => $srfSuggestions('project_name'),
+            'srfClientSuggestions' => $srfSuggestions('client'),
+            'canSearchSrfInventory' => $canSearchSrfInventory,
+            'srfWarehouses' => $canSearchSrfInventory
+                ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)->orderBy('name')->get(['id', 'name'])
+                : collect(),
         ]);
+    }
+
+    public function searchSrfItems(Request $request): JsonResponse
+    {
+        abort_unless($request->user() instanceof User && $this->canSearchSrfInventory($request->user()), 403);
+
+        $validated = $request->validate([
+            'warehouse' => ['required', 'integer', Rule::exists('warehouse_locations', 'id')->where('is_active', true)->where('navigation_enabled', true)],
+            'search' => ['required', 'string', 'max:100'],
+        ]);
+
+        $items = InventoryItem::query()
+            ->where('warehouse_location_id', $validated['warehouse'])
+            ->matching($validated['search'])
+            ->orderBy('item_description')
+            ->orderBy('id')
+            ->limit(51)
+            ->get(['id', 'tag_number', 'po_sku_number', 'manufacturer', 'model_pixel_pitch', 'item_description', 'unit_of_measurement', 'sub_location']);
+
+        return response()->json([
+            'items' => $items->take(50)->values(),
+            'has_more' => $items->count() > 50,
+        ]);
+    }
+
+    private function canSearchSrfInventory(User $user): bool
+    {
+        return $user->isTechnical() || $user->roles()->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])->exists();
     }
 
     public function reports(): View
@@ -69,7 +119,11 @@ class DashboardController extends Controller
         $user = Auth::user();
         $srfQuery = SrfRequisition::query();
 
-        if (! $user->canViewWarehouseOperations() && ! $user->isItAdmin()) {
+        $canViewWarehouseOperations = $user instanceof User && $user->roles()
+            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
+            ->exists();
+
+        if (! $canViewWarehouseOperations) {
             $srfQuery->where('user_id', $user->id);
         }
 
@@ -92,7 +146,11 @@ class DashboardController extends Controller
         $user = Auth::user();
         $query = SrfRequisition::query();
 
-        if (! $user->canViewWarehouseOperations() && ! $user->isItAdmin()) {
+        $canViewWarehouseOperations = $user instanceof User && $user->roles()
+            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
+            ->exists();
+
+        if (! $canViewWarehouseOperations) {
             $query->where('user_id', $user->id);
         }
 
@@ -191,8 +249,8 @@ class DashboardController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.uom' => ['nullable', 'string', 'max:50'],
             'items.*.remarks' => ['nullable', 'string', 'max:1000'],
-            'department' => ['nullable', 'string', 'max:100'],
-            'prepared_by' => ['required', 'string', 'max:100'],
+            'department' => ['nullable', 'string', Rule::in(['TECHNICAL', 'IT', 'SALES', 'PURCHASING'])],
+            'prepared_by' => ['nullable', 'string', 'max:100'],
             'noted_by' => ['nullable', 'string', 'max:100'],
             'pre_approved_by' => ['nullable', 'string', 'max:100'],
             'approved_by' => ['nullable', 'string', 'max:100'],
@@ -210,8 +268,14 @@ class DashboardController extends Controller
         $validated['client'] = ($validated['client'] ?? null) ?: $validated['project_name'];
         $validated['po_number'] = ($validated['po_number'] ?? null) ?: $validated['srf_number'];
         $validated['requisition_date'] = ($validated['requisition_date'] ?? null) ?: date('Y-m-d');
-        $validated['department'] = ($validated['department'] ?? null) ?: 'GENERAL';
-        $validated['approved_by'] = ($validated['approved_by'] ?? null) ?: 'Macy Guido Lee';
+        $validated['department'] = $validated['department'] ?? 'TECHNICAL';
+        $signatories = match ($validated['department']) {
+            'IT' => ['Stephanie Refe', 'Paz Liquigan', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+            default => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
+        };
+        [$validated['prepared_by'], $validated['pre_approved_by'], $validated['approved_by']] = $signatories;
 
         DB::transaction(function () use ($validated, $request): void {
             foreach ($validated['items'] as $item) {
@@ -243,12 +307,12 @@ class DashboardController extends Controller
             }
         });
 
-        TransactionNotification::log(
+        $this->notifySrfRecipients(
             title: 'Stock Requisition Form (SRF) Submitted',
             message: "{$validated['prepared_by']} submitted SRF #{$validated['srf_number']} with ".count($validated['items'])." item(s) for '{$validated['project_name']}'.",
             type: 'srf_submitted',
             referenceId: $validated['srf_number'],
-            actor: $request->user()
+            actor: $request->user(),
         );
 
         return redirect()->route('admin.dashboard')->with('status', "SRF #{$validated['srf_number']} submitted for warehouse review.");
@@ -256,7 +320,7 @@ class DashboardController extends Controller
 
     public function verifyInstallationSrf(Request $request, SrfRequisition $srf): RedirectResponse
     {
-        abort_unless($request->user()?->canManageSrf(), 403);
+        abort_unless($request->user()?->canApproveSrf(), 403);
 
         $validated = $request->validate([
             'decision' => ['nullable', 'string', 'in:approved,declined,on_hold'],
@@ -282,12 +346,12 @@ class DashboardController extends Controller
         }
 
         $decisionLabel = str_replace('_', ' ', strtoupper($decision));
-        TransactionNotification::log(
+        $this->notifySrfRecipients(
             title: "SRF {$decisionLabel} by Warehouse",
             message: "Warehouse team member {$user->name} marked SRF #{$srf->srf_number} {$decisionLabel}.",
             type: 'srf_'.$decision,
             referenceId: $srf->srf_number,
-            actor: $user
+            actor: $user,
         );
 
         return redirect()->route('admin.dashboard')
@@ -301,7 +365,7 @@ class DashboardController extends Controller
             403
         );
 
-        $notification->update(['is_read' => true]);
+        DB::transaction(fn () => $notification->update(['is_read' => true]));
 
         return back()->with('status', 'Notification marked as read.');
     }
@@ -309,10 +373,37 @@ class DashboardController extends Controller
     public function markAllNotificationsRead(): RedirectResponse
     {
         $userId = Auth::id();
-        TransactionNotification::where(function ($query) use ($userId) {
-            $query->whereNull('user_id')->orWhere('user_id', $userId);
-        })->update(['is_read' => true]);
+        DB::transaction(function () use ($userId): void {
+            TransactionNotification::where(function ($query) use ($userId) {
+                $query->whereNull('user_id')->orWhere('user_id', $userId);
+            })->where('is_read', false)->eachById(function (TransactionNotification $notification): void {
+                $notification->update(['is_read' => true]);
+            });
+        });
 
         return back()->with('status', 'All notifications marked as read.');
+    }
+
+    private function notifySrfRecipients(
+        string $title,
+        string $message,
+        string $type,
+        string $referenceId,
+        User $actor,
+    ): void {
+        $recipients = User::query()
+            ->whereIn('email', self::SRF_NOTIFICATION_RECIPIENT_EMAILS)
+            ->get();
+
+        foreach ($recipients as $recipient) {
+            TransactionNotification::log(
+                title: $title,
+                message: $message,
+                type: $type,
+                referenceId: $referenceId,
+                actor: $actor,
+                targetUserId: $recipient->id,
+            );
+        }
     }
 }

@@ -258,7 +258,7 @@
                             <span class="sidebar-text">Dashboard</span>
                         </a>
                         @if (Auth::user()->canManageSrf())
-                            <button type="button" onclick="if (typeof openInstallationSrfModal === 'function') { openInstallationSrfModal(); } else { window.location.href = '{{ route('admin.dashboard') }}?open_srf=1'; }" class="sidebar-item w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                            <button type="button" onclick="openSrfFromNavigation(this)" data-srf-create-url="{{ route('admin.dashboard', ['open_srf' => 1]) }}" class="sidebar-item w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
                                 <span class="sidebar-text">Create SRF</span>
                             </button>
                         @endif
@@ -356,6 +356,15 @@
     @yield('modals')
 
     <script>
+        function openSrfFromNavigation(button) {
+            if (typeof openInstallationSrfModal === 'function') {
+                openInstallationSrfModal();
+                return;
+            }
+
+            window.location.href = button.dataset.srfCreateUrl;
+        }
+
         function updateSidebarState(isCollapsed) {
             const sidebar = document.getElementById('sidebarMenu');
             const icon = document.getElementById('sidebarToggleIcon');

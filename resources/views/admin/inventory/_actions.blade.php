@@ -1,4 +1,5 @@
 <div class="flex items-center gap-2">
+    <a href="{{ route('admin.inventory.movements', $item) }}" aria-label="Movement history for {{ $item->item_description }}" title="Movement history" class="inline-flex p-1 text-[11px] text-[#2563EB] underline">History</a>
     <a href="{{ route('admin.inventory.edit', $item) }}" aria-label="Edit {{ $item->item_description }}" title="Edit" class="inline-flex p-1 text-slate-500 hover:text-[#2563EB]">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z"/>

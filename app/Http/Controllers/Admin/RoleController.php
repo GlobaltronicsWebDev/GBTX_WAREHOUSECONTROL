@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -16,7 +18,7 @@ class RoleController extends Controller
      */
     public function index(Request $request): View
     {
-        $user = Auth::user()->load('roles');
+        $user = User::with('roles')->findOrFail(Auth::id());
         $activeTab = 'roles';
 
         $usersQuery = User::with('roles')->latest();

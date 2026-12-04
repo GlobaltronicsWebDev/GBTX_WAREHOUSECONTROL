@@ -68,9 +68,16 @@ class DeliveryReceiptTest extends TestCase
             'stock_transaction_id' => $receipt->stock_transaction_id,
             'inventory_item_id' => $item->id, 'quantity' => 4, 'stock_before' => 8, 'stock_after' => 4,
         ]);
+        $this->assertDatabaseHas('transaction_notifications', [
+            'user_id' => $user->id, 'type' => 'stock_out', 'reference_id' => (string) $receipt->stock_transaction_id,
+        ]);
         $this->get(route('admin.delivery-receipts.show', $receipt))
             ->assertSee($receipt->stockTransaction->reference_number)
             ->assertSee('Released')->assertDontSee('Draft — not released');
+        $this->get(route('admin.stock-out.show', $receipt->stockTransaction))
+            ->assertSee('Delivery Receipt '.$receipt->number)
+            ->assertSee(route('admin.delivery-receipts.show', $receipt))
+            ->assertDontSee('Standalone');
 
         $this->from(route('admin.delivery-receipts.show', $receipt))
             ->post(route('admin.delivery-receipts.release', $receipt))
@@ -164,6 +171,9 @@ class DeliveryReceiptTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('admin.delivery-receipts.create'))
             ->assertOk()->assertSee('DR to Client')->assertSee('DR Internal')
             ->assertSee('Add Product')->assertSee('Search product')->assertSee($item->item_description)
+            ->assertSee('id="receipt-product-results"', false)
+            ->assertSee('No products added yet')
+            ->assertDontSee('data-receipt-item', false)
             ->assertDontSee('name="received_by"', false);
     }
 

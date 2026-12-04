@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 class AdminDashboardTest extends TestCase
@@ -336,7 +337,9 @@ class AdminDashboardTest extends TestCase
             'Out of Stock' => 0,
         ]);
         $response->assertSee('0%');
-        $response->assertSee('href="'.route('admin.inventory.dashboard').'#stockHealthHeading"', false);
+        $response->assertSee('No units');
+        $response->assertSee('background: #f1f3f5', false);
+        $response->assertSee('action="'.route('admin.inventory.dashboard').'" method="GET"', false);
         $response->assertDontSee('Stock figures are sample values');
     }
 
@@ -361,7 +364,31 @@ class AdminDashboardTest extends TestCase
             'Last Stock' => 1,
             'Out of Stock' => 1,
         ]);
-        $response->assertSeeInOrder(['Total Items', 'In Stock', '4</dd>', '50%</dd>', 'Low Stock', '2</dd>', '25%</dd>', 'Last Stock', '1</dd>', '12.5%</dd>', 'Out of Stock', '1</dd>', '12.5%</dd>'], false);
+        $response->assertSeeInOrder(['Total Items', 'In Stock', '4 items</dd>', '50%</dd>', 'Low Stock', '2 items</dd>', '25%</dd>', 'Last Stock', '1 item</dd>', '12.5%</dd>', 'Out of Stock', '1 item</dd>', '12.5%</dd>'], false);
+        $response->assertSee('conic-gradient(#10b981 0.0000% 50.0000%, #f59e0b 50.0000% 75.0000%, #f97316 75.0000% 87.5000%, #ef4444 87.5000% 100.0000%)', false);
+    }
+
+    public function test_stock_health_shows_available_quantities_per_unit_and_category(): void
+    {
+        foreach ([
+            ['available_qty' => 6, 'unit_of_measurement' => 'PCS'],
+            ['available_qty' => 8, 'unit_of_measurement' => ' pcs '],
+            ['available_qty' => 7, 'unit_of_measurement' => 'BOX'],
+            ['available_qty' => 2, 'unit_of_measurement' => 'PCS'],
+            ['available_qty' => 5, 'unit_of_measurement' => 'BOX'],
+            ['available_qty' => 2, 'unit_of_measurement' => '<tag>'],
+            ['available_qty' => 1, 'unit_of_measurement' => ' '],
+            ['available_qty' => 0, 'unit_of_measurement' => 'PCS'],
+        ] as $index => $attributes) {
+            InventoryItem::create(['item_description' => 'Item '.$index, ...$attributes]);
+        }
+        InventoryItem::create(['item_description' => 'Deleted item', 'available_qty' => 20, 'unit_of_measurement' => 'PCS'])->delete();
+
+        $response = $this->actingAs(User::factory()->create())->get(route('admin.inventory.dashboard'));
+
+        $response->assertSeeInOrder(['In Stock', '7 BOX', '14 PCS', 'Low Stock', '5 BOX', '2 PCS', 'Last Stock', '1 Unspecified', 'Out of Stock', '0 PCS']);
+        $response->assertSee('2 &lt;TAG&gt;', false);
+        $response->assertDontSee('<TAG>', false);
     }
 
     public function test_stock_health_refresh_reflects_inventory_changes(): void
@@ -374,6 +401,53 @@ class AdminDashboardTest extends TestCase
         $response = $this->get(route('admin.inventory.dashboard'));
 
         $response->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1]);
+    }
+
+    public function test_stock_health_reflects_stock_in_and_stock_out_after_refresh(): void
+    {
+        $item = InventoryItem::create([
+            'item_description' => 'Panel', 'warehouse_location_id' => WarehouseLocation::factory()->create()->id,
+            'unit_of_measurement' => 'PCS', 'available_qty' => 1, 'on_hand' => 1, 'total_on_hand' => 1,
+        ]);
+        $this->actingAs(User::factory()->create())->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 1, 'Out of Stock' => 0]);
+
+        $this->post(route('admin.stock-in.store'), [
+            'transaction_date' => '2026-12-04', 'supplier_name' => 'Supplier', 'received_by' => 'Clerk',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0])
+            ->assertSee('2 PCS');
+
+        $this->post(route('admin.stock-in.store'), [
+            'transaction_date' => '2026-12-04', 'supplier_name' => 'Supplier', 'received_by' => 'Clerk',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 1, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 1, 'Last Stock' => 0, 'Out of Stock' => 0])
+            ->assertSee('3 PCS');
+
+        $this->post(route('admin.stock-out.store'), [
+            'transaction_date' => '2026-12-04', 'department_customer' => 'Test', 'released_by' => 'Clerk', 'received_by' => 'Receiver',
+            'lines' => [['inventory_item_id' => $item->id, 'quantity' => 3, 'unit_of_measurement' => 'PCS']],
+        ])->assertRedirect();
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertViewHas('stockHealth', ['In Stock' => 0, 'Low Stock' => 0, 'Last Stock' => 0, 'Out of Stock' => 1])
+            ->assertSee('0 PCS');
+    }
+
+    public function test_stock_health_shows_a_nonzero_percentage_for_rare_categories(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->view('admin.inventory.dashboard', [
+            'totalItems' => 10000,
+            'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
+            'stockHealthUnits' => ['In Stock' => [], 'Low Stock' => [], 'Last Stock' => [], 'Out of Stock' => []],
+            'warehouseLocations' => collect(),
+            'errors' => new ViewErrorBag,
+        ])->assertSee('&lt;0.1%', false);
     }
 
     public function test_admin_can_create_user_with_roles(): void
@@ -712,6 +786,38 @@ class AdminDashboardTest extends TestCase
         $response->assertDontSee('5 OPERATIONAL WORKFLOW MODULES', false);
     }
 
+    public function test_recent_srf_transactions_include_status_filters_and_rows(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        foreach (['approved', 'declined'] as $status) {
+            SrfRequisition::create([
+                'srf_number' => 'SRF-'.$status,
+                'sso_number' => 'SSO-'.$status,
+                'project_name' => strtoupper($status).' Project',
+                'item_model' => strtoupper($status).'-ITEM',
+                'quantity' => 1,
+                'stock_status' => 'not_tracked',
+                'status' => $status,
+                'prepared_by' => 'Ariel Moro',
+                'user_id' => $user->id,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('data-srf-filter="approved"', false)
+            ->assertSee('data-srf-filter="declined"', false)
+            ->assertSee('data-srf-status="approved"', false)
+            ->assertSee('data-srf-status="declined"', false)
+            ->assertSee('SRF-approved')
+            ->assertSee('SRF-declined')
+            ->assertSee(route('admin.srf.pdf', urlencode('SRF-approved')), false)
+            ->assertSee(route('admin.srf.pdf', urlencode('SRF-declined')), false);
+    }
+
     public function test_dashboard_does_not_render_sop_workflow_engine(): void
     {
         $user = User::factory()->create();
@@ -741,6 +847,33 @@ class AdminDashboardTest extends TestCase
         $response = $this->actingAs($techUser)->get(route('admin.settings.credentials'));
         $response->assertRedirect(route('admin.dashboard'));
         $response->assertSessionHasErrors('error');
+    }
+
+    public function test_only_ariel_moro_sees_create_srf_action_on_approved_srf_page(): void
+    {
+        $technicalRole = Role::where('slug', 'technical')->first();
+
+        $ariel = User::factory()->create([
+            'name' => 'Ariel Moro',
+            'email' => 'ariel.moro@globaltronics.net',
+        ]);
+        $ariel->roles()->attach($technicalRole);
+
+        $otherTechnical = User::factory()->create([
+            'email' => 'technical.user@globaltronics.net',
+        ]);
+        $otherTechnical->roles()->attach($technicalRole);
+
+        $this->actingAs($ariel)
+            ->get(route('admin.srf.approved'))
+            ->assertOk()
+            ->assertSee('Create SRF')
+            ->assertSee('data-srf-create-url=', false);
+
+        $this->actingAs($otherTechnical)
+            ->get(route('admin.srf.approved'))
+            ->assertOk()
+            ->assertDontSee('Create SRF');
     }
 
     public function test_technical_user_can_submit_installation_srf_requisition(): void
@@ -778,6 +911,297 @@ class AdminDashboardTest extends TestCase
             'stock_status' => 'not_tracked',
             'status' => 'pending',
         ]);
+    }
+
+    public function test_srf_creation_form_uses_compact_requested_items_list(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($techUser)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Add to requested items')
+            ->assertSee('id="srfItems"', false)
+            ->assertSee('0 items added')
+            ->assertDontSee('items[0][item_model]', false);
+    }
+
+    public function test_srf_form_suggests_only_the_users_previous_project_and_client_names(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'technical')->first());
+        $otherUser = User::factory()->create();
+        $project = 'Project <Example>';
+        $client = 'Client "Example"';
+
+        foreach ([
+            [$user->id, $project, $client],
+            [$user->id, $project, $client],
+            [$user->id, '0', ' '],
+            [$otherUser->id, 'Other user project', 'Other user client'],
+        ] as $index => [$userId, $projectName, $clientName]) {
+            SrfRequisition::create([
+                'srf_number' => 'SRF-SUGGESTION-'.$index,
+                'sso_number' => 'SSO-SUGGESTION-'.$index,
+                'user_id' => $userId,
+                'project_name' => $projectName,
+                'client' => $clientName,
+                'item_model' => 'Test item',
+                'quantity' => 1,
+                'prepared_by' => 'Test user',
+            ]);
+        }
+
+        $response = $this->actingAs($user)->get(route('admin.dashboard'))->assertOk();
+        $document = new DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+
+        $this->assertSame(1, $xpath->query('//input[@name="project_name" and @list="srfProjectSuggestions"]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="client" and @list="srfClientSuggestions"]')->length);
+        $projects = [];
+        foreach ($xpath->query('//datalist[@id="srfProjectSuggestions"]/option') as $option) {
+            $projects[] = $option->getAttribute('value');
+        }
+        $clients = [];
+        foreach ($xpath->query('//datalist[@id="srfClientSuggestions"]/option') as $option) {
+            $clients[] = $option->getAttribute('value');
+        }
+        $this->assertEqualsCanonicalizing([$project, '0'], $projects);
+        $this->assertSame([$client], $clients);
+        $this->assertSame(0, $xpath->query('//datalist[@id="srfProjectSuggestions"]/*[not(self::option)]')->length);
+    }
+
+    public function test_srf_form_offers_active_warehouses_for_inventory_search(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        WarehouseLocation::factory()->create(['name' => 'SRF Search Warehouse']);
+        WarehouseLocation::factory()->create(['name' => 'Inactive Search Warehouse', 'is_active' => false]);
+
+        $this->actingAs($user)->get(route('admin.dashboard'))
+            ->assertSee('SRF Search Warehouse')
+            ->assertDontSee('Inactive Search Warehouse')
+            ->assertSee(route('admin.operations.installation.srf.items'))
+            ->assertSee('Manual entry remains available');
+    }
+
+    public function test_srf_inventory_search_is_filtered_by_warehouse_and_search_term(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+        $otherWarehouse = WarehouseLocation::factory()->create();
+        $item = InventoryItem::create([
+            'warehouse_location_id' => $warehouse->id,
+            'po_sku_number' => 'SKU-SRF-123',
+            'model_pixel_pitch' => 'Panel Model',
+            'manufacturer' => 'Example Manufacturer',
+            'item_description' => 'Display panel',
+            'unit_of_measurement' => 'PCS',
+            'sub_location' => 'Second floor',
+        ]);
+        InventoryItem::create(['warehouse_location_id' => $otherWarehouse->id, 'po_sku_number' => 'SKU-SRF-123', 'item_description' => 'Other warehouse']);
+        InventoryItem::create(['warehouse_location_id' => $warehouse->id, 'po_sku_number' => 'SKU-SRF-123', 'item_description' => 'Deleted item'])->delete();
+        InventoryItem::create(['warehouse_location_id' => $warehouse->id, 'po_sku_number' => 'UNRELATED', 'item_description' => 'Unrelated item']);
+
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'SKU-SRF-123',
+        ]))->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $item->id)
+            ->assertJsonPath('items.0.model_pixel_pitch', 'Panel Model')
+            ->assertJsonPath('items.0.manufacturer', 'Example Manufacturer')
+            ->assertJsonPath('items.0.item_description', 'Display panel')
+            ->assertJsonPath('items.0.unit_of_measurement', 'PCS')
+            ->assertJsonPath('items.0.sub_location', 'Second floor')
+            ->assertJsonPath('has_more', false);
+    }
+
+    public function test_srf_inventory_search_requires_srf_permission_and_valid_active_warehouse(): void
+    {
+        $warehouse = WarehouseLocation::factory()->create(['is_active' => false]);
+        $user = User::factory()->create();
+
+        $this->getJson(route('admin.operations.installation.srf.items'))->assertUnauthorized();
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items'))->assertForbidden();
+
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $user->unsetRelation('roles');
+        $this->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'panel',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('warehouse');
+    }
+
+    public function test_technical_srf_users_can_search_warehouse_inventory_and_enter_items_manually(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'technical')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+        $item = InventoryItem::create([
+            'warehouse_location_id' => $warehouse->id,
+            'item_description' => 'Panel for technical users',
+        ]);
+
+        $this->actingAs($user)->get(route('admin.dashboard'))
+            ->assertSee('Add to requested items')
+            ->assertSee('Search warehouse inventory')
+            ->assertSee($warehouse->name);
+
+        $this->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'panel',
+        ]))->assertOk()->assertJsonPath('items.0.id', $item->id);
+    }
+
+    public function test_srf_inventory_search_limits_results_and_reports_more_matches(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+        for ($index = 0; $index < 51; $index++) {
+            InventoryItem::create([
+                'warehouse_location_id' => $warehouse->id,
+                'item_description' => 'Panel '.$index,
+            ]);
+        }
+
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'Panel',
+        ]))->assertOk()->assertJsonCount(50, 'items')->assertJsonPath('has_more', true);
+    }
+
+    public function test_srf_creation_form_offers_only_supported_departments(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $response = $this->actingAs($techUser)->get(route('admin.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('name="department"', false);
+        foreach (['TECHNICAL', 'IT', 'SALES', 'PURCHASING'] as $department) {
+            $response->assertSee('<option value="'.$department.'"', false);
+        }
+
+        $response->assertDontSee('<option value="WAREHOUSE"', false);
+    }
+
+    public function test_srf_rejects_unsupported_department(): void
+    {
+        $techUser = User::factory()->create();
+        $techUser->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($techUser)
+            ->post(route('admin.operations.installation.srf'), [
+                'department' => 'WAREHOUSE',
+                'items' => [[
+                    'item_model' => 'INVALID-DEPARTMENT-ITEM',
+                    'quantity' => 1,
+                ]],
+                'prepared_by' => $techUser->name,
+            ])
+            ->assertSessionHasErrors('department');
+    }
+
+    public function test_srf_signatories_are_selected_by_department(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $expectedSignatories = [
+            'TECHNICAL' => ['Joshua Labios', 'Teddy Mar Bajeta', 'Macy Guido Lee'],
+            'IT' => ['Stephanie Refe', 'Paz Liquigan', 'Macy Guido Lee'],
+            'SALES' => ['Anne Libo-on', 'Teddy Bajeta', 'Macy Guido Lee'],
+            'PURCHASING' => ['Darriane Imperial', 'Teddy Bajeta', 'Macy Guido Lee'],
+        ];
+
+        foreach ($expectedSignatories as $department => [$preparedBy, $preApprovedBy, $approvedBy]) {
+            $srfNumber = 'SRF-'.$department;
+
+            $this->actingAs($user)->post(route('admin.operations.installation.srf'), [
+                'department' => $department,
+                'srf_number' => $srfNumber,
+                'items' => [[
+                    'item_model' => $department.'-ITEM',
+                    'quantity' => 1,
+                ]],
+            ])->assertRedirect(route('admin.dashboard'));
+
+            $this->assertDatabaseHas('srf_requisitions', [
+                'srf_number' => $srfNumber,
+                'department' => $department,
+                'prepared_by' => $preparedBy,
+                'pre_approved_by' => $preApprovedBy,
+                'approved_by' => $approvedBy,
+            ]);
+        }
+    }
+
+    public function test_joshua_and_ariel_receive_srf_request_and_decision_notifications(): void
+    {
+        $joshua = User::factory()->create([
+            'name' => 'Joshua Labios',
+            'email' => 'joshua.labios@globaltronics.net',
+        ]);
+        $joshua->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $ariel = User::factory()->create([
+            'name' => 'Ariel Moro',
+            'email' => 'ariel.moro@globaltronics.net',
+        ]);
+        $ariel->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($ariel)->post(route('admin.operations.installation.srf'), [
+            'project_name' => 'SRF Notification Project',
+            'srf_number' => 'SRF-NOTIFY-001',
+            'items' => [[
+                'item_model' => 'NOTIFICATION-PANEL',
+                'quantity' => 1,
+                'uom' => 'PCS',
+            ]],
+            'prepared_by' => 'Ariel Moro',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        foreach ([$joshua, $ariel] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id,
+                'type' => 'srf_submitted',
+                'reference_id' => 'SRF-NOTIFY-001',
+                'is_read' => false,
+            ]);
+        }
+
+        $srf = SrfRequisition::where('srf_number', 'SRF-NOTIFY-001')->firstOrFail();
+
+        $this->actingAs($joshua)->post(route('admin.operations.installation.srf.verify', $srf), [
+            'decision' => 'approved',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        foreach ([$joshua, $ariel] as $recipient) {
+            $this->assertDatabaseHas('transaction_notifications', [
+                'user_id' => $recipient->id,
+                'type' => 'srf_approved',
+                'reference_id' => 'SRF-NOTIFY-001',
+                'is_read' => false,
+            ]);
+        }
+
+        $this->assertDatabaseMissing('transaction_notifications', [
+            'user_id' => null,
+            'reference_id' => 'SRF-NOTIFY-001',
+        ]);
+
+        $this->actingAs($joshua)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Open notifications')
+            ->assertSee('Notifications')
+            ->assertSee('SRF-NOTIFY-001');
     }
 
     public function test_auto_generated_srf_number_starts_at_2026_0957(): void
@@ -1061,6 +1485,46 @@ class AdminDashboardTest extends TestCase
         $this->assertSame($admin->name, $srf->verified_by_name);
     }
 
+    public function test_dashboard_shows_srf_approval_actions_only_to_authorized_users(): void
+    {
+        $srf = SrfRequisition::create([
+            'srf_number' => '2026 - 1305',
+            'sso_number' => 'SSO-2026-1305',
+            'project_name' => 'Approval Queue Project',
+            'item_model' => 'PANEL-APPROVAL-UI',
+            'quantity' => 1,
+            'stock_status' => 'not_tracked',
+            'status' => 'pending',
+            'prepared_by' => 'Ariel Moro',
+            'user_id' => User::factory()->create()->id,
+        ]);
+
+        $joshua = User::factory()->create();
+        $joshua->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+
+        $this->actingAs($joshua)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Approve')
+            ->assertSee(route('admin.operations.installation.srf.verify', $srf))
+            ->assertSee('requires approval')
+            ->assertDontSee('System Alerts &amp; Action Queue', false);
+
+        $ariel = User::factory()->create();
+        $ariel->roles()->attach(Role::where('slug', 'technical')->first());
+
+        $this->actingAs($ariel)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee(route('admin.operations.installation.srf.verify', $srf));
+
+        $this->actingAs($ariel)
+            ->post(route('admin.operations.installation.srf.verify', $srf), [
+                'decision' => 'approved',
+            ])
+            ->assertForbidden();
+    }
+
     public function test_warehouse_admin_can_decline_srf_without_inventory_restoration(): void
     {
         $admin = User::factory()->create();
@@ -1164,7 +1628,11 @@ class AdminDashboardTest extends TestCase
         $response->assertSee('Globaltronics');
         $response->assertSee('Outdoor LED panel');
         $response->assertSee('12');
-        $response->assertSee('Ariel Moro');
+        $response->assertSee('SIGNATORIES');
+        $response->assertSee('Joshua Labios');
+        $response->assertSee('Teddy Mar Bajeta');
+        $response->assertSee('Macy Guido Lee');
+        $response->assertDontSee('Ariel Moro');
     }
 
     public function test_srf_submission_and_pdf_with_sales_department(): void
@@ -1200,8 +1668,9 @@ class AdminDashboardTest extends TestCase
 
         $pdfResponse = $this->actingAs($user)->get(route('admin.srf.pdf', urlencode('2026 - 2000')));
         $pdfResponse->assertOk();
-        $pdfResponse->assertSee('SALES');
         $pdfResponse->assertSee('Anne Libo-on');
+        $pdfResponse->assertSee('Teddy Bajeta');
+        $pdfResponse->assertSee('Macy Guido Lee');
         $pdfResponse->assertSee('DISPLAY-DEMO-1');
     }
 

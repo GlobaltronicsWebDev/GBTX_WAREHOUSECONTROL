@@ -107,7 +107,7 @@
 
                 <p class="sidebar-section-label px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Operations</p>
                 <div class="space-y-0.5">
-                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="inventoryMenu" aria-expanded="{{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*') ? 'true' : 'false' }}" aria-controls="inventoryMenu">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="inventoryMenu" aria-expanded="{{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*', 'admin.assemblies.*') ? 'true' : 'false' }}" aria-controls="inventoryMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <path stroke-linejoin="round" d="m3 7 9-4 9 4-9 4-9-4Z"/><path stroke-linejoin="round" d="M3 7v10l9 4 9-4V7M12 11v10"/>
                         </svg>
@@ -116,9 +116,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/>
                         </svg>
                     </button>
-                    <div id="inventoryMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*') ? '' : 'hidden' }}">
+                    <div id="inventoryMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.inventory.*', 'admin.stock-in.*', 'admin.stock-out.*', 'admin.assemblies.*') ? '' : 'hidden' }}">
                         <a href="{{ route('admin.inventory.dashboard') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.inventory.dashboard') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.inventory.dashboard')) aria-current="page" @endif>Dashboard</a>
                         <a href="{{ route('admin.inventory.index') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.inventory.index', 'admin.inventory.create') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}">Inventory List</a>
+                        @if (config('assembly.enabled'))
+                            <a href="{{ route('admin.assemblies.index') }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Assemblies</a>
+                        @endif
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="warehouseMenu" aria-expanded="{{ request()->routeIs('admin.warehouses.*') ? 'true' : 'false' }}" aria-controls="warehouseMenu">
@@ -205,12 +208,19 @@
                         <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Payment Requests</button>
                     </div>
 
-                    <a href="{{ route('admin.srf.approved') }}" class="sidebar-nav-button flex h-8 items-center gap-2.5 rounded-sm px-2 text-slate-700 hover:bg-[#EAECEF]">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.srf.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="approvalsMenu" aria-expanded="{{ request()->routeIs('admin.srf.*') ? 'true' : 'false' }}" aria-controls="approvalsMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16.5 9"/>
                         </svg>
-                        <span class="sidebar-copy">Approvals</span>
-                    </a>
+                        <span class="sidebar-copy flex-1">Approvals</span>
+                        @if (($unreadSrfNotificationCount ?? 0) > 0)
+                            <span class="sidebar-copy min-w-4 rounded-full bg-[#2563EB] px-1 text-center text-[9px] font-semibold leading-4 text-white">{{ min($unreadSrfNotificationCount, 99) }}</span>
+                        @endif
+                        <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
+                    </button>
+                    <div id="approvalsMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.srf.*') ? '' : 'hidden' }}">
+                        <a href="{{ route('admin.srf.approved') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.srf.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.srf.*')) aria-current="page" @endif>Approved SRFs</a>
+                    </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="masterDataMenu" aria-expanded="false" aria-controls="masterDataMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -308,6 +318,8 @@
                             Settings <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Companies')</span>
                         @elseif (request()->routeIs('admin.reports.*'))
                             <span class="font-medium text-slate-800">Reports</span>
+                        @elseif (request()->routeIs('admin.srf.*'))
+                            Requisitions <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Approved SRFs')</span>
                         @elseif (request()->routeIs('admin.warehouses.*'))
                             Warehouse <span class="px-1 text-slate-300">›</span> <span class="font-medium text-slate-800">@yield('breadcrumb', 'Overview')</span>
                         @else
@@ -316,7 +328,126 @@
                     </span>
                 </div>
 
-                <div id="accountMenuRoot" class="relative shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <div id="notificationMenuRoot" class="relative">
+                        <button type="button" id="notificationMenuToggle" class="relative flex h-8 w-8 items-center justify-center rounded-sm text-slate-500 hover:bg-[#F8F9FA] hover:text-[#2563EB]" aria-label="Open notifications" aria-controls="notificationMenu" aria-expanded="false">
+                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                            </svg>
+                            @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count() > 0)
+                                <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-4 text-white">{{ min(($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) + ($pendingSrfApprovals ?? collect())->count(), 99) }}</span>
+                            @endif
+                        </button>
+
+                        <div id="notificationMenu" class="absolute right-0 top-full z-50 mt-2 hidden w-[min(22rem,calc(100vw-2rem))] border border-[#E5E7EB] bg-white" aria-label="Notifications">
+                            <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2.5">
+                                <div>
+                                    <p class="text-[12px] font-semibold text-slate-900">Notifications</p>
+                                    <p class="text-[10px] text-slate-500">Stock movements, assemblies and SRF updates</p>
+                                </div>
+                                @if (($unreadSrfNotificationCount ?? 0) + ($unreadAssemblyNotificationCount ?? 0) + ($unreadStockNotificationCount ?? 0) > 0)
+                                    <form method="POST" action="{{ route('admin.notifications.markAllRead') }}">
+                                        @csrf
+                                        <button type="submit" class="text-[10px] font-medium text-[#2563EB] hover:underline">Mark all read</button>
+                                    </form>
+                                @endif
+                            </div>
+
+                            <div class="max-h-80 divide-y divide-[#E5E7EB] overflow-y-auto">
+                                @if (($headerStockNotifications ?? collect())->isNotEmpty())
+                                    <p class="px-3 py-2 text-[11px] font-semibold">Stock movement notifications</p>
+                                    @foreach ($headerStockNotifications as $notification)
+                                        <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
+                                            @if (ctype_digit((string) $notification->reference_id))
+                                                <a href="{{ route($notification->type === 'stock_in' ? 'admin.stock-in.show' : 'admin.stock-out.show', $notification->reference_id) }}" class="text-[11px] font-medium text-[#2563EB] underline">{{ $notification->title }}</a>
+                                            @else
+                                                <p class="text-[11px] font-medium">{{ $notification->title }}</p>
+                                            @endif
+                                            <p class="mt-1 text-[10px] text-slate-500">{{ $notification->message }}</p>
+                                            @unless ($notification->is_read)
+                                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-[9px] font-medium text-[#2563EB] hover:underline">Mark read</button>
+                                                </form>
+                                            @endunless
+                                        </div>
+                                    @endforeach
+                                @endif
+                                @if (($headerAssemblyNotifications ?? collect())->isNotEmpty())
+                                    <p class="px-3 py-2 text-[11px] font-semibold">Assembly notifications</p>
+                                    @foreach ($headerAssemblyNotifications as $notification)
+                                        <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
+                                            @if (config('assembly.enabled') && ctype_digit((string) $notification->reference_id))
+                                                <a href="{{ route('admin.assemblies.show', $notification->reference_id) }}" class="text-[11px] font-medium text-[#2563EB] underline">{{ $notification->title }}</a>
+                                            @else
+                                                <p class="text-[11px] font-medium">{{ $notification->title }}</p>
+                                            @endif
+                                            <p class="mt-1 text-[10px] text-slate-500">{{ $notification->message }}</p>
+                                            @unless ($notification->is_read)
+                                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-[9px] font-medium text-[#2563EB] hover:underline">Mark read</button>
+                                                </form>
+                                            @endunless
+                                        </div>
+                                    @endforeach
+                                @endif
+                                @foreach (($pendingSrfApprovals ?? collect()) as $pendingSrf)
+                                    <div class="bg-amber-50/50 px-3 py-2.5">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <p class="text-[11px] font-medium text-slate-800">{{ $pendingSrf->srf_number }} requires approval</p>
+                                            <a href="{{ route('admin.srf.pdf', urlencode($pendingSrf->srf_number)) }}" target="_blank" class="shrink-0 text-[9px] font-medium text-[#2563EB] hover:underline">View SRF</a>
+                                        </div>
+                                        <p class="mt-1 truncate text-[10px] text-slate-500">{{ $pendingSrf->project_name }} · {{ $pendingSrf->item_model }}</p>
+                                        <div class="mt-2 flex gap-1.5">
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="approved">
+                                                <button type="submit" class="h-6 bg-emerald-600 px-2 text-[9px] font-medium text-white hover:bg-emerald-700">Approve</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="on_hold">
+                                                <button type="submit" class="h-6 border border-amber-200 bg-white px-2 text-[9px] font-medium text-amber-700 hover:bg-amber-100">Hold</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $pendingSrf) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="declined">
+                                                <button type="submit" class="h-6 border border-rose-200 bg-white px-2 text-[9px] font-medium text-rose-700 hover:bg-rose-100">Decline</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endforeach
+                                @forelse (($headerSrfNotifications ?? collect()) as $notification)
+                                    <div class="px-3 py-2.5 {{ $notification->is_read ? 'bg-white' : 'bg-blue-50/50' }}">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <a href="{{ route('admin.dashboard') }}#transactionsTable" class="min-w-0 text-[11px] font-medium leading-4 text-slate-800 hover:text-[#2563EB]">{{ $notification->title }}</a>
+                                            <time class="shrink-0 font-mono text-[9px] text-slate-400">{{ $notification->created_at?->diffForHumans(null, true, true) }}</time>
+                                        </div>
+                                        <p class="mt-1 text-[10px] leading-4 text-slate-500">{{ $notification->message }}</p>
+                                        <div class="mt-1.5 flex items-center justify-between gap-2">
+                                            <span class="truncate font-mono text-[9px] text-slate-400">{{ $notification->reference_id }}</span>
+                                            @unless ($notification->is_read)
+                                                <form method="POST" action="{{ route('admin.notifications.read', $notification) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-[9px] font-medium text-[#2563EB] hover:underline">Mark read</button>
+                                                </form>
+                                            @endunless
+                                        </div>
+                                    </div>
+                                @empty
+                                    @if (($pendingSrfApprovals ?? collect())->isEmpty())
+                                        <div class="px-3 py-7 text-center">
+                                            <p class="text-[11px] font-medium text-slate-700">No SRF notifications</p>
+                                            <p class="mt-1 text-[10px] text-slate-500">Requests and approval updates will appear here.</p>
+                                        </div>
+                                    @endif
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="accountMenuRoot" class="relative shrink-0">
                     <button type="button" id="accountMenuToggle" aria-label="Open account menu for {{ Auth::user()->name }}" aria-controls="accountMenu" aria-expanded="false" class="flex items-center gap-2 rounded-sm border border-transparent px-2 py-1 hover:border-[#E5E7EB] hover:bg-[#F8F9FA]">
                         <span class="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[12px] font-semibold text-slate-700">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                         <span class="hidden max-w-32 truncate text-[12px] font-medium text-slate-700 sm:inline">{{ Auth::user()->name }}</span>
@@ -366,7 +497,7 @@
                                     <span>Settings</span>
                                 </a>
                             @endif
-                            <a href="{{ route('admin.dashboard') }}#alertsPanel" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
+                            <a href="{{ route('admin.dashboard') }}#transactionsTable" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
                                 <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                                 </svg>
@@ -383,6 +514,7 @@
                                 <span>Log out</span>
                             </button>
                         </form>
+                    </div>
                     </div>
                 </div>
             </header>
@@ -410,6 +542,15 @@
     @yield('modals')
 
     <script>
+        const openSrfFromNavigation = (button) => {
+            if (typeof window.openInstallationSrfModal === 'function') {
+                window.openInstallationSrfModal();
+                return;
+            }
+
+            window.location.assign(button.dataset.srfCreateUrl);
+        };
+
         document.addEventListener('wheel', (event) => {
             if (event.ctrlKey || event.metaKey) {
                 event.preventDefault();
@@ -419,6 +560,9 @@
         const sidebar = document.getElementById('dashboardSidebar');
         const sidebarBackdrop = document.getElementById('dashboardSidebarBackdrop');
         const sidebarToggle = document.getElementById('sidebarToggle');
+        const notificationMenuRoot = document.getElementById('notificationMenuRoot');
+        const notificationMenu = document.getElementById('notificationMenu');
+        const notificationMenuToggle = document.getElementById('notificationMenuToggle');
         const accountMenuRoot = document.getElementById('accountMenuRoot');
         const accountMenu = document.getElementById('accountMenu');
         const accountMenuToggle = document.getElementById('accountMenuToggle');
@@ -465,13 +609,29 @@
             accountMenuToggle.setAttribute('aria-expanded', 'false');
         };
 
+        const closeNotificationMenu = () => {
+            notificationMenu.classList.add('hidden');
+            notificationMenuToggle.setAttribute('aria-expanded', 'false');
+        };
+
+        notificationMenuToggle.addEventListener('click', () => {
+            const isExpanded = notificationMenuToggle.getAttribute('aria-expanded') === 'true';
+            notificationMenu.classList.toggle('hidden', isExpanded);
+            notificationMenuToggle.setAttribute('aria-expanded', String(!isExpanded));
+            closeAccountMenu();
+        });
+
         accountMenuToggle.addEventListener('click', () => {
             const isExpanded = accountMenuToggle.getAttribute('aria-expanded') === 'true';
             accountMenu.classList.toggle('hidden', isExpanded);
             accountMenuToggle.setAttribute('aria-expanded', String(!isExpanded));
+            closeNotificationMenu();
         });
 
         document.addEventListener('click', (event) => {
+            if (!notificationMenuRoot.contains(event.target)) {
+                closeNotificationMenu();
+            }
             if (!accountMenuRoot.contains(event.target)) {
                 closeAccountMenu();
             }
@@ -574,8 +734,24 @@
         updateClock();
         window.setInterval(updateClock, 1000);
 
+        document.addEventListener('DOMContentLoaded', () => {
+            const url = new URL(window.location.href);
+
+            if (url.searchParams.get('open_srf') !== '1') {
+                return;
+            }
+
+            url.searchParams.delete('open_srf');
+            window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+
+            if (typeof window.openInstallationSrfModal === 'function') {
+                window.openInstallationSrfModal();
+            }
+        });
+
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
+                closeNotificationMenu();
                 closeAccountMenu();
                 closeMobileSidebar();
                 document.querySelectorAll('[data-modal]').forEach((modal) => {

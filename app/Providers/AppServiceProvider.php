@@ -2,12 +2,21 @@
 
 namespace App\Providers;
 
+use App\Models\AuditLog;
+use App\Models\SrfRequisition;
 use App\Models\TransactionNotification;
+use App\Models\User;
 use App\Models\WarehouseLocation;
+use App\Observers\AuditObserver;
+use App\Support\AuditCascade;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -18,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(AuditCascade::class);
     }
 
     /**
@@ -26,6 +35,31 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach (config('audit.models') as $model) {
+            $model::observe(AuditObserver::class);
+        }
+
+        Event::listen([Login::class, Logout::class, Failed::class], function (Login|Logout|Failed $event): void {
+            if (! config('audit.enabled')) {
+                return;
+            }
+
+            $userId = $event->user?->getAuthIdentifier();
+            if ($event instanceof Logout && app()->bound('request')) {
+                request()->attributes->set('audit.actor_id', $userId);
+            }
+            AuditLog::query()->create([
+                'subject_type' => User::class,
+                'subject_id' => (string) ($userId ?? 'unknown'),
+                'event' => match (true) {
+                    $event instanceof Login => 'login',
+                    $event instanceof Logout => 'logout',
+                    default => 'login_failed',
+                },
+                'actor_id' => $event instanceof Failed ? null : $userId,
+            ]);
+        });
+
         ResetPassword::toMailUsing(function ($notifiable, string $token) {
             $url = url(route('password.reset', [
                 'token' => $token,
@@ -58,6 +92,46 @@ class AppServiceProvider extends ServiceProvider
                     })
                         ->where('is_read', false)
                         ->count();
+                    $unreadSrfCount = TransactionNotification::where(function ($q) use ($userId) {
+                        $q->whereNull('user_id')->orWhere('user_id', $userId);
+                    })
+                        ->where('type', 'like', 'srf_%')
+                        ->where('is_read', false)
+                        ->count();
+                    $srfNotifications = TransactionNotification::where(function ($q) use ($userId) {
+                        $q->whereNull('user_id')->orWhere('user_id', $userId);
+                    })
+                        ->where('type', 'like', 'srf_%')
+                        ->latest()
+                        ->take(10)
+                        ->get();
+                    $assemblyNotifications = TransactionNotification::where('user_id', $userId)
+                        ->where('type', 'assembly_released')
+                        ->latest()
+                        ->take(10)
+                        ->get();
+                    $unreadAssemblyCount = TransactionNotification::where('user_id', $userId)
+                        ->where('type', 'assembly_released')
+                        ->where('is_read', false)
+                        ->count();
+                    $stockNotifications = TransactionNotification::where('user_id', $userId)
+                        ->whereIn('type', ['stock_in', 'stock_out'])
+                        ->latest()
+                        ->take(10)
+                        ->get();
+                    $unreadStockCount = TransactionNotification::where('user_id', $userId)
+                        ->whereIn('type', ['stock_in', 'stock_out'])
+                        ->where('is_read', false)
+                        ->count();
+                    $user = Auth::user();
+                    $pendingSrfApprovals = $user instanceof User && $user->canApproveSrf()
+                        ? SrfRequisition::whereIn('status', ['pending', 'for_approval'])
+                            ->latest()
+                            ->get()
+                            ->unique('srf_number')
+                            ->take(5)
+                            ->values()
+                        : collect();
 
                     $threshold = now()->subMinutes(5)->timestamp;
                     $onlineUsersCount = max(1, (int) DB::table('sessions')
@@ -69,12 +143,22 @@ class AppServiceProvider extends ServiceProvider
                     $view->with([
                         'headerNotifications' => $notifications,
                         'unreadNotificationCount' => $unreadCount,
+                        'unreadSrfNotificationCount' => $unreadSrfCount,
+                        'headerSrfNotifications' => $srfNotifications,
+                        'headerAssemblyNotifications' => $assemblyNotifications,
+                        'unreadAssemblyNotificationCount' => $unreadAssemblyCount,
+                        'headerStockNotifications' => $stockNotifications,
+                        'unreadStockNotificationCount' => $unreadStockCount,
+                        'pendingSrfApprovals' => $pendingSrfApprovals,
                         'onlineUsersCount' => $onlineUsersCount,
                     ]);
                 } catch (\Throwable $e) {
                     $view->with([
                         'headerNotifications' => collect(),
                         'unreadNotificationCount' => 0,
+                        'unreadSrfNotificationCount' => 0,
+                        'headerSrfNotifications' => collect(),
+                        'pendingSrfApprovals' => collect(),
                         'onlineUsersCount' => 1,
                     ]);
                 }
@@ -82,6 +166,9 @@ class AppServiceProvider extends ServiceProvider
                 $view->with([
                     'headerNotifications' => collect(),
                     'unreadNotificationCount' => 0,
+                    'unreadSrfNotificationCount' => 0,
+                    'headerSrfNotifications' => collect(),
+                    'pendingSrfApprovals' => collect(),
                     'onlineUsersCount' => 0,
                 ]);
             }

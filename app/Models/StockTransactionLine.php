@@ -20,6 +20,14 @@ class StockTransactionLine extends Model
     ];
 
     /**
+     * @return BelongsTo<StockTransaction, $this>
+     */
+    public function transaction(): BelongsTo
+    {
+        return $this->belongsTo(StockTransaction::class, 'stock_transaction_id');
+    }
+
+    /**
      * The inventory record moved by this line, if it still exists.
      *
      * @return BelongsTo<InventoryItem, $this>

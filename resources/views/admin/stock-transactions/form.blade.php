@@ -2,7 +2,16 @@
 
 @php
     $transactionLabel = $type === 'in' ? 'Stock In' : 'Stock Out';
-    $lines = is_array($lines) && count($lines) > 0 ? $lines : [['inventory_item_id' => '', 'quantity' => '', 'unit_of_measurement' => 'PCS']];
+    $lines = is_array($lines) ? array_values(array_filter($lines, 'is_array')) : [];
+    $itemsById = $inventoryItems->keyBy('id');
+    $stockProducts = $inventoryItems->map(fn ($item) => [
+        'id' => $item->id,
+        'sku' => $item->po_sku_number ?: 'ID-'.$item->id,
+        'name' => $item->item_description,
+        'location' => $item->warehouseLocation?->name.($item->sub_location ? ' / '.$item->sub_location : ''),
+        'unit' => $item->unit_of_measurement,
+        'available' => min((int) $item->available_qty, (int) $item->on_hand, (int) $item->total_on_hand),
+    ]);
 @endphp
 
 @section('title', 'New '.$transactionLabel)
@@ -81,16 +90,41 @@
                         <h2 id="stock-lines-heading" class="text-[13px] font-semibold text-slate-800">Products</h2>
                         <p class="mt-1 text-[10px] text-slate-500">Stock-out quantities are checked again against the locked inventory balance when saved.</p>
                     </div>
+                </div>
+                <label for="stock-product-search" class="block text-[10px] font-medium text-slate-700">Search product by SKU or name</label>
+                <input id="stock-product-search" type="search" autocomplete="off" placeholder="Search SKU or product name" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-2 text-[11px] outline-none focus:border-[#2563EB]">
+                <p id="stock-product-results" role="status" class="text-[10px] text-slate-500"></p>
+                <div class="grid gap-3 border border-[#E5E7EB] p-3 sm:grid-cols-[minmax(0,2fr)_120px_140px_auto] sm:items-end">
+                    <div>
+                        <label for="stock-product" class="mb-1 block text-[10px] font-medium text-slate-700">Product ID / SKU and Product Name</label>
+                        <select id="stock-product" class="w-full rounded-sm border border-[#E5E7EB] bg-white px-2 py-2 text-[11px] outline-none focus:border-[#2563EB]">
+                            <option value="">Select product</option>
+                        </select>
+                        <p id="stock-product-available" aria-live="polite" class="mt-1 text-[10px] text-slate-500">Select an item to see its current available quantity.</p>
+                    </div>
+                    <div>
+                        <label for="stock-product-quantity" class="mb-1 block text-[10px] font-medium text-slate-700">Quantity</label>
+                        <input id="stock-product-quantity" type="number" min="1" max="4294967295" step="1" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-2 text-[11px] outline-none focus:border-[#2563EB]">
+                    </div>
+                    <div>
+                        <label for="stock-product-unit" class="mb-1 block text-[10px] font-medium text-slate-700">Unit of Measurement</label>
+                        <input id="stock-product-unit" readonly class="w-full rounded-sm border border-[#E5E7EB] bg-slate-50 px-2 py-2 text-[11px]">
+                    </div>
                     <button id="add-stock-line" type="button" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[11px] font-medium text-[#2563EB] hover:bg-[#F8F9FA]">Add Product</button>
                 </div>
-                <div id="stock-lines" class="space-y-2">
-                    @foreach ($lines as $index => $line)
-                        @include('admin.stock-transactions._line', ['index' => $index, 'line' => is_array($line) ? $line : [], 'type' => $type, 'inventoryItems' => $inventoryItems])
-                    @endforeach
+                <p id="stock-product-error" role="alert" class="text-[11px] text-red-600"></p>
+                <noscript><p class="text-[11px] text-red-600">JavaScript is required to add or remove products.</p></noscript>
+                <div class="overflow-x-auto">
+                    <table id="stock-lines-table" class="w-full text-left text-[11px]" @if (! count($lines)) hidden @endif>
+                        <thead><tr class="border-b border-[#E5E7EB]"><th class="p-2">Product</th><th class="p-2">Quantity</th><th class="p-2">Unit</th><th class="p-2"><span class="sr-only">Action</span></th></tr></thead>
+                        <tbody id="stock-lines" data-next-index="{{ count($lines) }}">
+                            @foreach ($lines as $index => $line)
+                                @include('admin.stock-transactions._line', ['index' => $index, 'line' => $line])
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-                <template id="stock-line-template">
-                    @include('admin.stock-transactions._line', ['index' => '__INDEX__', 'line' => [], 'type' => $type, 'inventoryItems' => $inventoryItems])
-                </template>
+                <p id="stock-lines-empty" class="text-[11px] text-slate-500" @if (count($lines)) hidden @endif>No products added yet.</p>
             </section>
 
             <section class="grid gap-4 sm:grid-cols-2">
@@ -114,37 +148,129 @@
 @endsection
 
 @push('scripts')
+    <template id="stock-products-data">@json($stockProducts)</template>
     <script>
+        const stockProducts = JSON.parse(document.getElementById('stock-products-data').content.textContent).map(product => ({
+            ...product,
+            search: `${product.sku} ${product.name}`.toLocaleLowerCase(),
+        }));
         const stockLines = document.getElementById('stock-lines');
-        const stockLineTemplate = document.getElementById('stock-line-template');
-        let nextStockLineIndex = Array.from(stockLines.querySelectorAll('[data-stock-line]'))
-            .reduce((maximum, line) => Math.max(maximum, Number(line.dataset.lineIndex) || 0), -1) + 1;
+        const stockTable = document.getElementById('stock-lines-table');
+        const stockEmpty = document.getElementById('stock-lines-empty');
+        const productSearch = document.getElementById('stock-product-search');
+        const productSelect = document.getElementById('stock-product');
+        const productQuantity = document.getElementById('stock-product-quantity');
+        const productUnit = document.getElementById('stock-product-unit');
+        const productAvailable = document.getElementById('stock-product-available');
+        const productError = document.getElementById('stock-product-error');
+        const productResults = document.getElementById('stock-product-results');
+        let nextStockLineIndex = Number(stockLines.dataset.nextIndex);
 
-        const updateStockLine = (line) => {
-            const product = line.querySelector('[data-inventory-item]');
-            const available = product.selectedOptions[0]?.dataset.available;
-            const unit = product.selectedOptions[0]?.dataset.unit;
-            const availableLabel = line.querySelector('[data-available-quantity]');
-            line.querySelector('[name$="[unit_of_measurement]"]').value = unit || '';
-            availableLabel.textContent = available === undefined ? 'Select an item to see its current available quantity.' : `Available quantity: ${available}`;
-        };
+        function updateStockVisibility() {
+            const hasLines = stockLines.children.length > 0;
+            stockTable.hidden = !hasLines;
+            stockEmpty.hidden = hasLines;
+        }
 
-        stockLines.querySelectorAll('[data-stock-line]').forEach(updateStockLine);
+        function updateProductDetails() {
+            const product = stockProducts.find(item => String(item.id) === productSelect.value);
+            productUnit.value = product?.unit || '';
+            productAvailable.textContent = product
+                ? `Available quantity: ${product.available}`
+                : 'Select an item to see its current available quantity.';
+        }
 
-        document.getElementById('add-stock-line').addEventListener('click', () => {
-            stockLines.insertAdjacentHTML('beforeend', stockLineTemplate.innerHTML.replaceAll('__INDEX__', String(nextStockLineIndex++)));
-            updateStockLine(stockLines.lastElementChild);
-        });
-
-        stockLines.addEventListener('change', (event) => {
-            if (event.target.matches('[data-inventory-item]')) {
-                updateStockLine(event.target.closest('[data-stock-line]'));
+        function renderStockProducts() {
+            const term = productSearch.value.trim().toLocaleLowerCase();
+            const matches = stockProducts.filter(product => product.search.includes(term));
+            productSelect.replaceChildren(new Option('Select product', ''));
+            for (const product of matches.slice(0, 50)) {
+                productSelect.add(new Option(`${product.sku} — ${product.name} (${product.location} · ${product.available} available)`, String(product.id)));
             }
-        });
+            productResults.textContent = matches.length > 50
+                ? `Showing 50 of ${matches.length} products. Type to narrow the results.`
+                : `${matches.length} matching ${matches.length === 1 ? 'product' : 'products'}.`;
+            updateProductDetails();
+        }
 
+        productSearch.addEventListener('input', renderStockProducts);
+        productSelect.addEventListener('change', updateProductDetails);
+        renderStockProducts();
+        document.getElementById('add-stock-line').addEventListener('click', () => {
+            productError.textContent = '';
+            const product = stockProducts.find(item => String(item.id) === productSelect.value);
+            if (!product) {
+                productError.textContent = 'Select a product before adding it.';
+                productSelect.focus();
+                return;
+            }
+            if (!productQuantity.value || !productQuantity.checkValidity()) {
+                productError.textContent = 'Enter a whole quantity between 1 and 4294967295.';
+                productQuantity.focus();
+                return;
+            }
+            if (!product.unit) {
+                productError.textContent = 'This product has no unit of measurement. Update the inventory item first.';
+                return;
+            }
+            if (Array.from(stockLines.querySelectorAll('[data-line-item]')).some(input => input.value === productSelect.value)) {
+                productError.textContent = 'This product has already been added. Remove it first to change its quantity.';
+                return;
+            }
+            const row = document.createElement('tr');
+            row.className = 'border-b border-[#E5E7EB]';
+            const index = nextStockLineIndex++;
+            const label = productSelect.selectedOptions[0].textContent;
+            for (const [name, value, text] of [
+                ['inventory_item_id', productSelect.value, label],
+                ['quantity', productQuantity.value, productQuantity.value],
+                ['unit_of_measurement', product.unit, product.unit],
+            ]) {
+                const cell = document.createElement('td');
+                cell.className = 'p-2';
+                cell.textContent = text;
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = `lines[${index}][${name}]`;
+                input.value = value;
+                if (name === 'inventory_item_id') {
+                    input.dataset.lineItem = '';
+                }
+                cell.appendChild(input);
+                row.appendChild(cell);
+            }
+            const action = document.createElement('td');
+            action.className = 'p-2';
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.dataset.removeStockLine = '';
+            remove.className = 'text-red-600 underline';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', `Remove ${label}`);
+            action.appendChild(remove);
+            row.appendChild(action);
+            stockLines.appendChild(row);
+            productSearch.value = '';
+            productQuantity.value = '';
+            renderStockProducts();
+            updateStockVisibility();
+        });
         stockLines.addEventListener('click', (event) => {
             if (event.target.matches('[data-remove-stock-line]')) {
-                event.target.closest('[data-stock-line]').remove();
+                event.target.closest('tr').remove();
+                productError.textContent = '';
+                updateStockVisibility();
+            }
+        });
+        stockLines.closest('form').addEventListener('submit', (event) => {
+            if (productSelect.value || productQuantity.value) {
+                event.preventDefault();
+                productError.textContent = 'Add the entered product or clear its fields before saving.';
+                return;
+            }
+            if (!stockLines.children.length) {
+                event.preventDefault();
+                productError.textContent = 'Add at least one product before saving.';
             }
         });
     </script>

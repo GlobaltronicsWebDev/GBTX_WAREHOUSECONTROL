@@ -9,6 +9,7 @@ use App\Support\StockTransactionWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -39,9 +40,7 @@ class StockTransactionController extends Controller
             ->whereNotNull('warehouse_location_id')
             ->orderBy('item_description')
             ->get();
-        $lines = old('lines', [
-            ['inventory_item_id' => '', 'quantity' => '', 'unit_of_measurement' => 'PCS'],
-        ]);
+        $lines = old('lines', []);
 
         return view('admin.stock-transactions.form', [
             'type' => $type,
@@ -115,9 +114,19 @@ class StockTransactionController extends Controller
         $type = $this->transactionType($request);
         abort_unless($transaction->type === $type, 404);
 
+        $transaction->load(['creator', 'lines']);
+        if ($type === 'out') {
+            $transaction->load('deliveryReceipt');
+        }
+        $assemblyTrackingAvailable = config('assembly.enabled') || Schema::hasTable('assemblies');
+        if ($assemblyTrackingAvailable) {
+            $transaction->load($type === 'in' ? 'assemblyStockIn' : 'assemblyStockOut');
+        }
+
         return view('admin.stock-transactions.show', [
             'type' => $type,
-            'transaction' => $transaction->load(['creator', 'lines']),
+            'transaction' => $transaction,
+            'assemblyTrackingAvailable' => $assemblyTrackingAvailable,
         ]);
     }
 
@@ -125,13 +134,21 @@ class StockTransactionController extends Controller
     {
         $type = $this->transactionType($request);
         abort_unless($transaction->type === $type, 404);
-        abort_unless($transaction->attachment_path !== null, 404);
-        abort_unless(Storage::disk('local')->exists($transaction->attachment_path), 404);
+        $attachmentPath = $transaction->attachment_path;
+        abort_unless(is_string($attachmentPath) && $attachmentPath !== '', 404);
 
-        return Storage::disk('local')->download(
-            $transaction->attachment_path,
-            basename($transaction->attachment_path),
-        );
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($attachmentPath), 404);
+
+        return response()->streamDownload(function () use ($disk, $attachmentPath): void {
+            $stream = $disk->readStream($attachmentPath);
+            if ($stream === false) {
+                throw new RuntimeException('The stock transaction attachment could not be opened.');
+            }
+
+            fpassthru($stream);
+            fclose($stream);
+        }, basename($attachmentPath));
     }
 
     public function export(Request $request): StreamedResponse

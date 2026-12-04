@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -21,21 +22,39 @@ class InventoryItemController extends Controller
 
     public function dashboard(): View
     {
-        $counts = InventoryItem::query()
+        $unitExpression = "UPPER(TRIM(COALESCE(unit_of_measurement, '')))";
+        $countsByUnit = InventoryItem::query()
+            ->toBase()
+            ->selectRaw($unitExpression.' as unit')
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('COUNT(CASE WHEN available_qty >= 6 THEN 1 END) as in_stock')
             ->selectRaw('COUNT(CASE WHEN available_qty BETWEEN 2 AND 5 THEN 1 END) as low_stock')
             ->selectRaw('COUNT(CASE WHEN available_qty = 1 THEN 1 END) as last_stock')
             ->selectRaw('COUNT(CASE WHEN available_qty = 0 THEN 1 END) as out_of_stock')
-            ->firstOrFail();
+            ->selectRaw('SUM(CASE WHEN available_qty >= 6 THEN available_qty ELSE 0 END) as in_stock_units')
+            ->selectRaw('SUM(CASE WHEN available_qty BETWEEN 2 AND 5 THEN available_qty ELSE 0 END) as low_stock_units')
+            ->selectRaw('SUM(CASE WHEN available_qty = 1 THEN available_qty ELSE 0 END) as last_stock_units')
+            ->selectRaw('SUM(CASE WHEN available_qty = 0 THEN available_qty ELSE 0 END) as out_of_stock_units')
+            ->groupByRaw($unitExpression)
+            ->orderBy('unit')
+            ->get();
 
-        $totalItems = (int) $counts->total;
-        $stockHealth = [
-            'In Stock' => (int) $counts->in_stock,
-            'Low Stock' => (int) $counts->low_stock,
-            'Last Stock' => (int) $counts->last_stock,
-            'Out of Stock' => (int) $counts->out_of_stock,
-        ];
+        $totalItems = 0;
+        $stockHealth = array_fill_keys(['In Stock', 'Low Stock', 'Last Stock', 'Out of Stock'], 0);
+        $stockHealthUnits = array_fill_keys(array_keys($stockHealth), []);
+        foreach ($countsByUnit as $counts) {
+            $totalItems += (int) $counts->total;
+            foreach (['in_stock' => 'In Stock', 'low_stock' => 'Low Stock', 'last_stock' => 'Last Stock', 'out_of_stock' => 'Out of Stock'] as $field => $status) {
+                $stockHealth[$status] += (int) $counts->{$field};
+                if ($counts->{$field} > 0) {
+                    $quantityField = $field.'_units';
+                    $stockHealthUnits[$status][] = [
+                        'unit' => $counts->unit !== '' ? $counts->unit : 'Unspecified',
+                        'quantity' => (int) $counts->{$quantityField},
+                    ];
+                }
+            }
+        }
 
         $warehouseLocations = WarehouseLocation::query()
             ->where('is_active', true)
@@ -43,7 +62,7 @@ class InventoryItemController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return view('admin.inventory.dashboard', compact('totalItems', 'stockHealth', 'warehouseLocations'));
+        return view('admin.inventory.dashboard', compact('totalItems', 'stockHealth', 'stockHealthUnits', 'warehouseLocations'));
     }
 
     public function index(Request $request): View
@@ -64,6 +83,23 @@ class InventoryItemController extends Controller
     public function edit(InventoryItem $inventory): View
     {
         return $this->itemForm($inventory->load('histories'));
+    }
+
+    public function movements(InventoryItem $inventory): View
+    {
+        $relations = ['transaction.creator', 'transaction.deliveryReceipt'];
+        $assemblyTrackingAvailable = config('assembly.enabled') || Schema::hasTable('assemblies');
+        if ($assemblyTrackingAvailable) {
+            $relations[] = 'transaction.assemblyStockIn';
+            $relations[] = 'transaction.assemblyStockOut';
+        }
+
+        $movements = $inventory->stockTransactionLines()
+            ->with($relations)
+            ->orderByDesc('id')
+            ->paginate(self::PAGE_SIZE);
+
+        return view('admin.inventory.movements', compact('inventory', 'movements', 'assemblyTrackingAvailable'));
     }
 
     private function itemForm(?InventoryItem $item = null): View

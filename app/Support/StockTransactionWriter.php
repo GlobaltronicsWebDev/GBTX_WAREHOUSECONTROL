@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\InventoryItem;
 use App\Models\StockTransaction;
+use App\Models\TransactionNotification;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -112,6 +114,27 @@ class StockTransactionWriter
                 }
 
                 $transaction->forceFill(['attachment_path' => $attachmentPath])->saveOrFail();
+
+                $actor = User::query()->with('roles')->findOrFail($createdBy);
+                $lineCount = count($validated['lines']);
+                if ($lineCount === 1) {
+                    $line = $transaction->lines()->firstOrFail();
+                    $change = $type === 'in' ? '+' : '-';
+                    $message = "{$line->product_name}: {$change}{$line->quantity} {$line->unit_of_measurement}; available after: {$line->stock_after} {$line->unit_of_measurement}.";
+                } else {
+                    $message = "{$lineCount} products recorded. View the transaction for quantities and stock balances.";
+                }
+
+                foreach (User::query()->warehouseNotificationRecipients($createdBy)->get(['id']) as $recipient) {
+                    TransactionNotification::log(
+                        title: 'Stock '.ucfirst($type).' '.$transaction->reference_number,
+                        message: $message,
+                        type: 'stock_'.$type,
+                        referenceId: (string) $transaction->id,
+                        actor: $actor,
+                        targetUserId: $recipient->id,
+                    );
+                }
 
                 return $transaction;
             });
