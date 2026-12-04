@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 class AdminDashboardTest extends TestCase
@@ -337,7 +338,7 @@ class AdminDashboardTest extends TestCase
         ]);
         $response->assertSee('0%');
         $response->assertSee('background: #f1f3f5', false);
-        $response->assertSee('href="'.route('admin.inventory.dashboard').'#stockHealthHeading"', false);
+        $response->assertSee('action="'.route('admin.inventory.dashboard').'" method="GET"', false);
         $response->assertDontSee('Stock figures are sample values');
     }
 
@@ -410,7 +411,7 @@ class AdminDashboardTest extends TestCase
             'totalItems' => 10000,
             'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
             'warehouseLocations' => collect(),
-            'errors' => new \Illuminate\Support\ViewErrorBag,
+            'errors' => new ViewErrorBag,
         ])->assertSee('&lt;0.1%', false);
     }
 
