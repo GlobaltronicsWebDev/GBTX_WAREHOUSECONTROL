@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\SrfRequisition;
 use App\Models\StockTransaction;
 use App\Models\TransactionNotification;
 use App\Models\User;
+use App\Models\WarehouseLocation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +38,8 @@ class DashboardController extends Controller
         }
 
         $distinctSrfCount = $groupedSrfRequisitions->count();
+        $user = Auth::user();
+        $canSearchSrfInventory = $user instanceof User && $this->canSearchSrfInventory($user);
         $userId = Auth::id();
         $notificationRecipients = fn ($query) => $query
             ->whereNull('user_id')
@@ -66,7 +71,39 @@ class DashboardController extends Controller
             'unreadNotificationCount' => TransactionNotification::where($notificationRecipients)->where('is_read', false)->count(),
             'autoSrfNumber' => date('Y').' - '.str_pad($maxSequence + 1, 4, '0', STR_PAD_LEFT),
             'autoSsoNumber' => 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT),
+            'canSearchSrfInventory' => $canSearchSrfInventory,
+            'srfWarehouses' => $canSearchSrfInventory
+                ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)->orderBy('name')->get(['id', 'name'])
+                : collect(),
         ]);
+    }
+
+    public function searchSrfItems(Request $request): JsonResponse
+    {
+        abort_unless($request->user() instanceof User && $this->canSearchSrfInventory($request->user()), 403);
+
+        $validated = $request->validate([
+            'warehouse' => ['required', 'integer', Rule::exists('warehouse_locations', 'id')->where('is_active', true)->where('navigation_enabled', true)],
+            'search' => ['required', 'string', 'max:100'],
+        ]);
+
+        $items = InventoryItem::query()
+            ->where('warehouse_location_id', $validated['warehouse'])
+            ->matching($validated['search'])
+            ->orderBy('item_description')
+            ->orderBy('id')
+            ->limit(51)
+            ->get(['id', 'tag_number', 'po_sku_number', 'manufacturer', 'model_pixel_pitch', 'item_description', 'unit_of_measurement', 'sub_location']);
+
+        return response()->json([
+            'items' => $items->take(50)->values(),
+            'has_more' => $items->count() > 50,
+        ]);
+    }
+
+    private function canSearchSrfInventory(User $user): bool
+    {
+        return $user->roles()->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])->exists();
     }
 
     public function reports(): View

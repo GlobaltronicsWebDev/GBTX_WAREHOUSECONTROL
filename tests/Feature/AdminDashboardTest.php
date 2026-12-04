@@ -927,6 +927,103 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('items[0][item_model]', false);
     }
 
+    public function test_srf_form_offers_active_warehouses_for_inventory_search(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        WarehouseLocation::factory()->create(['name' => 'SRF Search Warehouse']);
+        WarehouseLocation::factory()->create(['name' => 'Inactive Search Warehouse', 'is_active' => false]);
+
+        $this->actingAs($user)->get(route('admin.dashboard'))
+            ->assertSee('SRF Search Warehouse')
+            ->assertDontSee('Inactive Search Warehouse')
+            ->assertSee(route('admin.operations.installation.srf.items'))
+            ->assertSee('Manual entry remains available');
+    }
+
+    public function test_srf_inventory_search_is_filtered_by_warehouse_and_search_term(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+        $otherWarehouse = WarehouseLocation::factory()->create();
+        $item = InventoryItem::create([
+            'warehouse_location_id' => $warehouse->id,
+            'po_sku_number' => 'SKU-SRF-123',
+            'model_pixel_pitch' => 'Panel Model',
+            'manufacturer' => 'Example Manufacturer',
+            'item_description' => 'Display panel',
+            'unit_of_measurement' => 'PCS',
+            'sub_location' => 'Second floor',
+        ]);
+        InventoryItem::create(['warehouse_location_id' => $otherWarehouse->id, 'po_sku_number' => 'SKU-SRF-123', 'item_description' => 'Other warehouse']);
+        InventoryItem::create(['warehouse_location_id' => $warehouse->id, 'po_sku_number' => 'SKU-SRF-123', 'item_description' => 'Deleted item'])->delete();
+        InventoryItem::create(['warehouse_location_id' => $warehouse->id, 'po_sku_number' => 'UNRELATED', 'item_description' => 'Unrelated item']);
+
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'SKU-SRF-123',
+        ]))->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $item->id)
+            ->assertJsonPath('items.0.model_pixel_pitch', 'Panel Model')
+            ->assertJsonPath('items.0.manufacturer', 'Example Manufacturer')
+            ->assertJsonPath('items.0.item_description', 'Display panel')
+            ->assertJsonPath('items.0.unit_of_measurement', 'PCS')
+            ->assertJsonPath('items.0.sub_location', 'Second floor')
+            ->assertJsonPath('has_more', false);
+    }
+
+    public function test_srf_inventory_search_requires_srf_permission_and_valid_active_warehouse(): void
+    {
+        $warehouse = WarehouseLocation::factory()->create(['is_active' => false]);
+        $user = User::factory()->create();
+
+        $this->getJson(route('admin.operations.installation.srf.items'))->assertUnauthorized();
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items'))->assertForbidden();
+
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $user->unsetRelation('roles');
+        $this->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'panel',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('warehouse');
+    }
+
+    public function test_technical_srf_users_can_enter_items_manually_but_cannot_search_warehouse_inventory(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'technical')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+
+        $this->actingAs($user)->get(route('admin.dashboard'))
+            ->assertSee('Add to requested items')
+            ->assertDontSee('Search warehouse inventory');
+
+        $this->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'panel',
+        ]))->assertForbidden();
+    }
+
+    public function test_srf_inventory_search_limits_results_and_reports_more_matches(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-staff')->first());
+        $warehouse = WarehouseLocation::factory()->create();
+        for ($index = 0; $index < 51; $index++) {
+            InventoryItem::create([
+                'warehouse_location_id' => $warehouse->id,
+                'item_description' => 'Panel '.$index,
+            ]);
+        }
+
+        $this->actingAs($user)->getJson(route('admin.operations.installation.srf.items', [
+            'warehouse' => $warehouse->id,
+            'search' => 'Panel',
+        ]))->assertOk()->assertJsonCount(50, 'items')->assertJsonPath('has_more', true);
+    }
+
     public function test_srf_creation_form_offers_only_supported_departments(): void
     {
         $techUser = User::factory()->create();

@@ -295,6 +295,27 @@
                             <span id="srfItemCount" class="text-[10px] text-slate-500">0 items added</span>
                         </div>
 
+                        @if ($canSearchSrfInventory)
+                        <div class="mb-2 grid gap-2 sm:grid-cols-2">
+                            <label class="text-[11px] font-medium text-slate-600">Warehouse for item search
+                                <select id="srfWarehouse" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px]">
+                                    <option value="">Select a warehouse</option>
+                                    @foreach ($srfWarehouses as $warehouse)
+                                        <option value="{{ $warehouse->id }}">{{ $warehouse->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="text-[11px] font-medium text-slate-600">Search warehouse inventory
+                                <input id="srfInventorySearch" type="search" maxlength="100" autocomplete="off" placeholder="Search item, model, SKU or tag" data-url="{{ route('admin.operations.installation.srf.items') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px]">
+                            </label>
+                            <label class="text-[11px] font-medium text-slate-600 sm:col-span-2">Matching items
+                                <select id="srfInventoryResults" disabled class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px]">
+                                    <option value="">Select a warehouse and search for an item</option>
+                                </select>
+                            </label>
+                            <p id="srfInventoryStatus" role="status" class="text-[10px] text-slate-500 sm:col-span-2">Warehouse is used for search only and is not saved with the SRF. Manual entry remains available.</p>
+                        </div>
+                        @endif
                         <div id="srfItemEntry" class="grid gap-2 border border-[#E5E7EB] bg-[#F8F9FA] p-2 sm:grid-cols-2 lg:grid-cols-12">
                             <input id="srfItemModel" placeholder="Model / item name" aria-label="Model or item name" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-3">
                             <input id="srfItemManufacturer" placeholder="Manufacturer" aria-label="Manufacturer" class="h-8 border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB] lg:col-span-2">
@@ -375,6 +396,76 @@
             }
 
             updateSrfSignatories();
+
+            @if ($canSearchSrfInventory)
+            const srfWarehouse = document.getElementById('srfWarehouse');
+            const srfInventorySearch = document.getElementById('srfInventorySearch');
+            const srfInventoryResults = document.getElementById('srfInventoryResults');
+            const srfInventoryStatus = document.getElementById('srfInventoryStatus');
+            let srfInventoryItems = [];
+            let srfSearchTimer;
+            let srfSearchController;
+            let srfSearchVersion = 0;
+
+            function searchSrfInventory() {
+                clearTimeout(srfSearchTimer);
+                srfSearchController?.abort();
+                const version = ++srfSearchVersion;
+                srfInventoryItems = [];
+                srfInventoryResults.replaceChildren(new Option('Select an item', ''));
+                srfInventoryResults.disabled = true;
+                const search = srfInventorySearch.value.trim();
+                if (!srfWarehouse.value || !search) {
+                    srfInventoryStatus.textContent = 'Select a warehouse and enter a search term. Manual entry remains available.';
+                    return;
+                }
+
+                srfInventoryStatus.textContent = 'Searching inventory...';
+                srfSearchTimer = setTimeout(async () => {
+                    const controller = new AbortController();
+                    srfSearchController = controller;
+                    const url = new URL(srfInventorySearch.dataset.url, window.location.origin);
+                    url.searchParams.set('warehouse', srfWarehouse.value);
+                    url.searchParams.set('search', search);
+                    try {
+                        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+                        if (!response.ok) {
+                            throw new Error(`Search failed (${response.status})`);
+                        }
+                        const data = await response.json();
+                        if (version !== srfSearchVersion) {
+                            return;
+                        }
+                        srfInventoryItems = data.items;
+                        srfInventoryItems.forEach((item, index) => {
+                            const label = [item.model_pixel_pitch || item.item_description, item.po_sku_number, item.tag_number, item.sub_location].filter(Boolean).join(' · ');
+                            srfInventoryResults.add(new Option(label || `Item #${item.id}`, String(index)));
+                        });
+                        srfInventoryResults.disabled = srfInventoryItems.length === 0;
+                        srfInventoryStatus.textContent = data.has_more
+                            ? 'Showing the first 50 items. Refine your search for more specific results.'
+                            : `${srfInventoryItems.length} matching ${srfInventoryItems.length === 1 ? 'item' : 'items'}.`;
+                    } catch (error) {
+                        if (error.name !== 'AbortError' && version === srfSearchVersion) {
+                            srfInventoryStatus.textContent = 'Unable to search inventory. Please try again; manual entry is still available.';
+                        }
+                    }
+                }, 250);
+            }
+
+            srfWarehouse.addEventListener('change', searchSrfInventory);
+            srfInventorySearch.addEventListener('input', searchSrfInventory);
+            srfInventoryResults.addEventListener('change', () => {
+                if (srfInventoryResults.value === '') {
+                    return;
+                }
+                const item = srfInventoryItems[Number(srfInventoryResults.value)];
+                document.getElementById('srfItemModel').value = item.model_pixel_pitch || item.item_description || '';
+                document.getElementById('srfItemManufacturer').value = item.manufacturer || '';
+                document.getElementById('srfItemDescription').value = item.item_description || '';
+                document.getElementById('srfItemUom').value = item.unit_of_measurement || 'PCS';
+            });
+            @endif
 
             function openInstallationSrfModal() {
                 document.getElementById('installationSrfModal')?.classList.replace('hidden', 'flex');

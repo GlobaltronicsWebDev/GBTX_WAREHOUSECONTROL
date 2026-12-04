@@ -189,6 +189,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     // SRF request, approval, and history
     Route::get('/srf/approved', [DashboardController::class, 'approvedSrf'])->name('srf.approved');
     Route::get('/srf/{srfNumber}/pdf', [DashboardController::class, 'srfPdf'])->name('srf.pdf');
+    Route::get('/operations/installation/srf/items', [DashboardController::class, 'searchSrfItems'])->name('operations.installation.srf.items');
     Route::post('/operations/installation/srf', [DashboardController::class, 'processInstallationSrf'])->name('operations.installation.srf');
     Route::post('/operations/installation/srf/{srf}/verify', [DashboardController::class, 'verifyInstallationSrf'])->name('operations.installation.srf.verify');
 
