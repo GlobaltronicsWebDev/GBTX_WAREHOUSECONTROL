@@ -410,6 +410,7 @@ class AdminDashboardTest extends TestCase
             'totalItems' => 10000,
             'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
             'warehouseLocations' => collect(),
+            'errors' => new \Illuminate\Support\ViewErrorBag,
         ])->assertSee('&lt;0.1%', false);
     }
 
