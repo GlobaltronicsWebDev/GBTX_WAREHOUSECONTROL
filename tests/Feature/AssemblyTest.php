@@ -372,7 +372,7 @@ class AssemblyTest extends TestCase
             ->delete(route('admin.assemblies.destroy-selected'), [
                 'page' => 1, 'assemblies' => [$assemblies[0]->id, $assemblies[1]->id],
             ])->assertRedirect(route('admin.assemblies.index'))
-            ->assertSessionHas('status', 'Deleted 2 selected draft assembly(s).');
+            ->assertSessionHas('status', 'Deleted 2 selected draft assemblies.');
 
         $this->assertDatabaseMissing('assemblies', ['id' => $assemblies[0]->id]);
         $this->assertDatabaseMissing('assembly_parts', ['id' => $firstPartId]);
@@ -401,6 +401,9 @@ class AssemblyTest extends TestCase
         }
         [$draft, $released] = Assembly::query()->orderBy('id')->get()->all();
         $this->post(route('admin.assemblies.release', $released))->assertRedirect();
+        $this->get(route('admin.assemblies.index'))
+            ->assertSee('name="assemblies[]" value="'.$draft->id.'"', false)
+            ->assertDontSee('name="assemblies[]" value="'.$released->id.'"', false);
 
         $this->from(route('admin.assemblies.index'))
             ->delete(route('admin.assemblies.destroy-selected'), [
@@ -418,6 +421,9 @@ class AssemblyTest extends TestCase
     {
         config(['assembly.enabled' => true]);
         $this->actingAs(User::factory()->create())
+            ->get(route('admin.assemblies.index'))
+            ->assertDontSee('id="delete-selected-assemblies"', false);
+        $this
             ->delete(route('admin.assemblies.destroy-selected'), ['assemblies' => [1], 'page' => 1])
             ->assertForbidden();
 
@@ -444,6 +450,20 @@ class AssemblyTest extends TestCase
             ])->assertSessionHasErrors('assemblies');
 
         $this->assertDatabaseCount('assemblies', 26);
+    }
+
+    public function test_deletion_requires_authentication_and_a_nonempty_distinct_selection(): void
+    {
+        config(['assembly.enabled' => true]);
+        $this->delete(route('admin.assemblies.destroy-selected'))->assertRedirect(route('login'));
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::factory()->create(['slug' => 'admin']));
+
+        $this->actingAs($admin)->from(route('admin.assemblies.index'))
+            ->delete(route('admin.assemblies.destroy-selected'), ['page' => 1, 'assemblies' => []])
+            ->assertSessionHasErrors('assemblies');
+        $this->delete(route('admin.assemblies.destroy-selected'), ['page' => 1, 'assemblies' => [1, 1]])
+            ->assertSessionHasErrors('assemblies.0');
     }
 
     private function item(WarehouseLocation $warehouse, string $name, int $quantity): InventoryItem

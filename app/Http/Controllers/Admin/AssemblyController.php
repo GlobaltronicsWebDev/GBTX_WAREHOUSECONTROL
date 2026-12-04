@@ -12,15 +12,20 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 
 class AssemblyController extends Controller
 {
+    private const PAGE_SIZE = 25;
+
     public function index(): View
     {
         $this->ensureEnabled();
-        $assemblies = Assembly::query()->with('finishedItem')->orderByDesc('id')->paginate(25);
+        $assemblies = Assembly::query()->with('finishedItem')->orderByDesc('id')->paginate(self::PAGE_SIZE);
 
         return view('admin.assemblies.index', compact('assemblies'));
     }
@@ -105,6 +110,47 @@ class AssemblyController extends Controller
         $writer->release($assembly, $request->user(), $stockWriter);
 
         return redirect()->route('admin.assemblies.show', $assembly)->with('status', 'Assembly released.');
+    }
+
+    public function destroySelected(Request $request): RedirectResponse
+    {
+        $this->ensureEnabled();
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $validated = $request->validate([
+            'page' => ['required', 'integer', 'min:1'],
+            'assemblies' => ['required', 'array', 'min:1', 'max:'.self::PAGE_SIZE],
+            'assemblies.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+
+        $count = DB::transaction(function () use ($validated): int {
+            $selected = Assembly::query()->orderByDesc('id')
+                ->forPage((int) $validated['page'], self::PAGE_SIZE)
+                ->lockForUpdate()->get()->whereIn('id', $validated['assemblies']);
+
+            if ($selected->count() !== count($validated['assemblies'])
+                || $selected->contains(fn (Assembly $assembly) => $assembly->status !== 'draft'
+                    || $assembly->released_at !== null || $assembly->stock_in_id !== null || $assembly->stock_out_id !== null)) {
+                throw ValidationException::withMessages([
+                    'assemblies' => 'Some selected assemblies are unavailable, no longer on this page, or are not deletable drafts. Nothing was deleted.',
+                ]);
+            }
+
+            foreach ($selected as $assembly) {
+                foreach ($assembly->parts()->get() as $part) {
+                    if (! $part->delete()) {
+                        throw new RuntimeException('An assembly part could not be deleted.');
+                    }
+                }
+                if (! $assembly->delete()) {
+                    throw new RuntimeException('An assembly could not be deleted.');
+                }
+            }
+
+            return $selected->count();
+        });
+
+        return back()->with('status', "Deleted {$count} selected draft assemblies.");
     }
 
     private function ensureEnabled(): void
