@@ -7,6 +7,18 @@
         $parts = is_array($parts) ? array_values(array_filter($parts, 'is_array')) : [];
         $itemsById = $items->keyBy('id');
         $sourcesById = $sources->keyBy('id');
+        $finishedId = is_scalar(old('finished_inventory_item_id')) ? (string) old('finished_inventory_item_id') : '';
+        $finishedItem = $itemsById->get($finishedId);
+        $itemOptions = $items->map(fn ($item) => [
+            'id' => $item->id,
+            'label' => $item->item_description.' ('.$item->unit_of_measurement.')',
+            'search' => implode(' ', [$item->item_description, $item->unit_of_measurement, $item->po_sku_number, $item->tag_number]),
+        ]);
+        $sourceOptions = $sources->map(fn ($source) => [
+            'id' => $source->id,
+            'itemId' => $source->inventory_item_id,
+            'label' => $source->transaction->reference_number.' · '.$source->product_name.' · '.$source->warehouse_location_name,
+        ]);
     @endphp
     <div class="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-5">
         <h1 class="text-[20px] font-semibold">New Assembly</h1>
@@ -18,25 +30,30 @@
         @endif
         <form method="POST" action="{{ route('admin.assemblies.store') }}" class="space-y-4 border border-[#E5E7EB] bg-white p-4">
             @csrf
+            <label class="block text-[11px]">Search finished inventory item
+                <input id="assembly-finished-search" type="search" autocomplete="off" placeholder="Search item, SKU or tag" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
+            </label>
             <label class="block text-[11px]">Finished inventory item
                 <select name="finished_inventory_item_id" required class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
                     <option value="">Select finished item</option>
-                    @foreach ($items as $item)
-                        <option value="{{ $item->id }}" @selected((string) old('finished_inventory_item_id') === (string) $item->id)>{{ $item->item_description }} ({{ $item->unit_of_measurement }})</option>
-                    @endforeach
+                    @if ($finishedItem)
+                        <option value="{{ $finishedItem->id }}" selected>{{ $finishedItem->item_description }} ({{ $finishedItem->unit_of_measurement }})</option>
+                    @endif
                 </select>
             </label>
+            <p id="assembly-finished-results" role="status" class="text-[11px] text-slate-500"></p>
             <label class="block text-[11px]">Finished quantity
                 <input type="number" min="1" max="4294967295" name="quantity" value="{{ old('quantity', 1) }}" required class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
             </label>
             <h2 class="text-[12px] font-semibold">Parts</h2>
+            <label class="block text-[11px]">Search part
+                <input id="assembly-part-search" type="search" autocomplete="off" placeholder="Search item, SKU or tag" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
+            </label>
+            <p id="assembly-part-results" role="status" class="text-[11px] text-slate-500"></p>
             <div class="grid gap-2 sm:grid-cols-3">
                 <label class="text-[11px]">Part
                     <select id="assembly-part-item" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
                         <option value="">Select a part</option>
-                        @foreach ($items as $item)
-                            <option value="{{ $item->id }}">{{ $item->item_description }} ({{ $item->unit_of_measurement }})</option>
-                        @endforeach
                     </select>
                 </label>
                 <label class="text-[11px]">Quantity
@@ -45,15 +62,12 @@
                 <label class="text-[11px]">Declared Stock In source
                     <select id="assembly-part-source" class="block w-full border border-[#E5E7EB] px-2 py-2 text-[12px]">
                         <option value="">Unknown</option>
-                        @foreach ($sources as $source)
-                            <option value="{{ $source->id }}" data-item-id="{{ $source->inventory_item_id }}">{{ $source->transaction->reference_number }} · {{ $source->product_name }} · {{ $source->warehouse_location_name }}</option>
-                        @endforeach
                     </select>
                 </label>
             </div>
             <button type="button" id="add-assembly-part" class="block text-[12px] text-[#2563EB] underline">Add part</button>
             <p id="assembly-part-message" role="alert" class="text-[12px] text-red-700"></p>
-            <noscript><p class="text-[12px] text-red-700">JavaScript is required to add or remove parts.</p></noscript>
+            <noscript><p class="text-[12px] text-red-700">JavaScript is required to search for items and add or remove parts.</p></noscript>
             <div class="overflow-x-auto">
                 <table id="assembly-parts-table" class="w-full text-left text-[12px]" @if (! count($parts)) hidden @endif>
                     <thead><tr class="border-b border-[#E5E7EB]"><th class="p-2">Part</th><th class="p-2">Quantity</th><th class="p-2">Declared source</th><th class="p-2"><span class="sr-only">Action</span></th></tr></thead>
@@ -71,6 +85,8 @@
 @endsection
 @push('scripts')
     <script>
+        const assemblyItems = {{ Illuminate\Support\Js::from($itemOptions) }};
+        const assemblySources = {{ Illuminate\Support\Js::from($sourceOptions) }};
         const assemblyParts = document.getElementById('assembly-parts');
         const partsTable = document.getElementById('assembly-parts-table');
         const emptyParts = document.getElementById('assembly-parts-empty');
@@ -79,7 +95,30 @@
         const partSource = document.getElementById('assembly-part-source');
         const partMessage = document.getElementById('assembly-part-message');
         const finishedItem = document.querySelector('[name="finished_inventory_item_id"]');
+        const finishedSearch = document.getElementById('assembly-finished-search');
+        const partSearch = document.getElementById('assembly-part-search');
+        const finishedResults = document.getElementById('assembly-finished-results');
+        const partResults = document.getElementById('assembly-part-results');
         let nextAssemblyPart = Number(assemblyParts.dataset.nextIndex);
+
+        function renderItemOptions(select, search, results, preserveSelection = false) {
+            const selected = preserveSelection ? select.value : '';
+            const term = search.value.trim().toLocaleLowerCase();
+            const matches = assemblyItems.filter(item => item.search.toLocaleLowerCase().includes(term));
+            const visible = matches.slice(0, 50);
+            const selectedItem = selected && assemblyItems.find(item => String(item.id) === selected);
+            if (selectedItem && !visible.some(item => String(item.id) === selected)) {
+                visible.unshift(selectedItem);
+            }
+            select.replaceChildren(new Option(select === finishedItem ? 'Select finished item' : 'Select a part', ''));
+            for (const item of visible) {
+                select.add(new Option(item.label, String(item.id)));
+            }
+            select.value = selected;
+            results.textContent = matches.length > 50
+                ? `Showing 50 of ${matches.length} items. Type to narrow the results.`
+                : `${matches.length} matching ${matches.length === 1 ? 'item' : 'items'}.`;
+        }
 
         function updatePartsVisibility() {
             const hasParts = assemblyParts.children.length > 0;
@@ -88,15 +127,23 @@
         }
 
         function updateSources() {
-            partSource.value = '';
-            for (const option of partSource.options) {
-                if (option.value) {
-                    option.hidden = option.dataset.itemId !== partItem.value;
-                    option.disabled = option.hidden;
+            partSource.replaceChildren(new Option('Unknown', ''));
+            if (partItem.value) {
+                for (const source of assemblySources) {
+                    if (String(source.itemId) === partItem.value) {
+                        partSource.add(new Option(source.label, String(source.id)));
+                    }
                 }
             }
         }
 
+        finishedSearch.addEventListener('input', () => renderItemOptions(finishedItem, finishedSearch, finishedResults));
+        partSearch.addEventListener('input', () => {
+            renderItemOptions(partItem, partSearch, partResults);
+            updateSources();
+        });
+        renderItemOptions(finishedItem, finishedSearch, finishedResults, true);
+        renderItemOptions(partItem, partSearch, partResults);
         partItem.addEventListener('change', updateSources);
         updateSources();
         document.getElementById('add-assembly-part').addEventListener('click', () => {
@@ -154,7 +201,8 @@
             action.appendChild(remove);
             row.appendChild(action);
             assemblyParts.appendChild(row);
-            partItem.value = '';
+            partSearch.value = '';
+            renderItemOptions(partItem, partSearch, partResults);
             partQuantity.value = '';
             updateSources();
             updatePartsVisibility();
