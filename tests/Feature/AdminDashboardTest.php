@@ -927,6 +927,52 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('items[0][item_model]', false);
     }
 
+    public function test_srf_form_suggests_only_the_users_previous_project_and_client_names(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'technical')->first());
+        $otherUser = User::factory()->create();
+        $project = 'Project <Example>';
+        $client = 'Client "Example"';
+
+        foreach ([
+            [$user->id, $project, $client],
+            [$user->id, $project, $client],
+            [$user->id, '0', ' '],
+            [$otherUser->id, 'Other user project', 'Other user client'],
+        ] as $index => [$userId, $projectName, $clientName]) {
+            SrfRequisition::create([
+                'srf_number' => 'SRF-SUGGESTION-'.$index,
+                'sso_number' => 'SSO-SUGGESTION-'.$index,
+                'user_id' => $userId,
+                'project_name' => $projectName,
+                'client' => $clientName,
+                'item_model' => 'Test item',
+                'quantity' => 1,
+                'prepared_by' => 'Test user',
+            ]);
+        }
+
+        $response = $this->actingAs($user)->get(route('admin.dashboard'))->assertOk();
+        $document = new DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+
+        $this->assertSame(1, $xpath->query('//input[@name="project_name" and @list="srfProjectSuggestions"]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="client" and @list="srfClientSuggestions"]')->length);
+        $projects = [];
+        foreach ($xpath->query('//datalist[@id="srfProjectSuggestions"]/option') as $option) {
+            $projects[] = $option->getAttribute('value');
+        }
+        $clients = [];
+        foreach ($xpath->query('//datalist[@id="srfClientSuggestions"]/option') as $option) {
+            $clients[] = $option->getAttribute('value');
+        }
+        $this->assertEqualsCanonicalizing([$project, '0'], $projects);
+        $this->assertSame([$client], $clients);
+        $this->assertSame(0, $xpath->query('//datalist[@id="srfProjectSuggestions"]/*[not(self::option)]')->length);
+    }
+
     public function test_srf_form_offers_active_warehouses_for_inventory_search(): void
     {
         $user = User::factory()->create();

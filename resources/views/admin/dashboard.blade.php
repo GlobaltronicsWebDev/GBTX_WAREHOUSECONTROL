@@ -263,11 +263,21 @@
                     @csrf
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="text-[11px] font-medium text-slate-600">Project / client
-                            <input name="project_name" value="{{ old('project_name') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
+                            <input name="project_name" list="srfProjectSuggestions" value="{{ old('project_name') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
                         </label>
                         <label class="text-[11px] font-medium text-slate-600">Client
-                            <input name="client" value="{{ old('client') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
+                            <input name="client" list="srfClientSuggestions" value="{{ old('client') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
                         </label>
+                        <datalist id="srfProjectSuggestions">
+                            @foreach ($srfProjectSuggestions as $project)
+                                <option value="{{ $project }}"></option>
+                            @endforeach
+                        </datalist>
+                        <datalist id="srfClientSuggestions">
+                            @foreach ($srfClientSuggestions as $client)
+                                <option value="{{ $client }}"></option>
+                            @endforeach
+                        </datalist>
                         <label class="text-[11px] font-medium text-slate-600">PO number
                             <input name="po_number" value="{{ old('po_number') }}" class="tabular-nums mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]">
                         </label>

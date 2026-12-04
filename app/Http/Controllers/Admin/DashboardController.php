@@ -41,6 +41,12 @@ class DashboardController extends Controller
         $user = Auth::user();
         $canSearchSrfInventory = $user instanceof User && $this->canSearchSrfInventory($user);
         $userId = Auth::id();
+        $ownSrfRequisitions = $srfRequisitions->where('user_id', $userId);
+        $srfSuggestions = static fn (string $field) => $ownSrfRequisitions->pluck($field)
+            ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+            ->map(fn (string $value) => trim($value))
+            ->unique(fn (string $value) => mb_strtolower($value))
+            ->values();
         $notificationRecipients = fn ($query) => $query
             ->whereNull('user_id')
             ->orWhere('user_id', $userId);
@@ -71,6 +77,8 @@ class DashboardController extends Controller
             'unreadNotificationCount' => TransactionNotification::where($notificationRecipients)->where('is_read', false)->count(),
             'autoSrfNumber' => date('Y').' - '.str_pad($maxSequence + 1, 4, '0', STR_PAD_LEFT),
             'autoSsoNumber' => 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT),
+            'srfProjectSuggestions' => $srfSuggestions('project_name'),
+            'srfClientSuggestions' => $srfSuggestions('client'),
             'canSearchSrfInventory' => $canSearchSrfInventory,
             'srfWarehouses' => $canSearchSrfInventory
                 ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)->orderBy('name')->get(['id', 'name'])
