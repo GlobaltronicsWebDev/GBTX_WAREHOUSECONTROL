@@ -478,7 +478,9 @@ class AssemblyTest extends TestCase
     public function test_deconstruction_reverses_stock_transactions_and_notifies_users(): void
     {
         config(['assembly.enabled' => true, 'audit.enabled' => true]);
-        $admin = User::factory()->create(['is_admin' => true]);
+        $admin = User::factory()->create();
+        $adminRole = Role::factory()->create(['slug' => 'admin']);
+        $admin->roles()->attach($adminRole);
         $warehouse = WarehouseLocation::factory()->create();
         $part = $this->item($warehouse, 'Part', 10);
         $finished = $this->item($warehouse, 'Finished item', 2);
@@ -526,8 +528,10 @@ class AssemblyTest extends TestCase
     public function test_deconstruction_requires_admin_and_released_status(): void
     {
         config(['assembly.enabled' => true]);
-        $user = User::factory()->create(['is_admin' => false]);
-        $admin = User::factory()->create(['is_admin' => true]);
+        $user = User::factory()->create();
+        $admin = User::factory()->create();
+        $adminRole = Role::factory()->create(['slug' => 'admin']);
+        $admin->roles()->attach($adminRole);
         $warehouse = WarehouseLocation::factory()->create();
         $part = $this->item($warehouse, 'Part', 10);
         $finished = $this->item($warehouse, 'Finished item', 2);

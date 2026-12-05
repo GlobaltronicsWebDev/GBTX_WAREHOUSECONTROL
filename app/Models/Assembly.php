@@ -44,4 +44,9 @@ class Assembly extends Model
     {
         return $this->belongsTo(StockTransaction::class, 'reverse_stock_in_id');
     }
+
+    public function deconstructedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deconstructed_by');
+    }
 }
