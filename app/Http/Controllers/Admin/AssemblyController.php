@@ -112,6 +112,15 @@ class AssemblyController extends Controller
         return redirect()->route('admin.assemblies.show', $assembly)->with('status', 'Assembly released.');
     }
 
+    public function deconstruct(Request $request, Assembly $assembly, AssemblyWriter $writer, StockTransactionWriter $stockWriter): RedirectResponse
+    {
+        $this->ensureEnabled();
+        abort_unless($request->user()->isAdmin(), 403, 'Only admins can deconstruct assemblies.');
+        $writer->deconstruct($assembly, $request->user(), $stockWriter);
+
+        return redirect()->route('admin.assemblies.show', $assembly)->with('status', 'Assembly deconstructed.');
+    }
+
     public function destroySelected(Request $request): RedirectResponse
     {
         $this->ensureEnabled();

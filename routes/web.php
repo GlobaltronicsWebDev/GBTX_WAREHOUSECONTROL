@@ -160,6 +160,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/delivery-receipts/{delivery_receipt}/release', [DeliveryReceiptController::class, 'release'])->name('delivery-receipts.release');
     Route::resource('delivery-receipts', DeliveryReceiptController::class)->except(['destroy']);
     Route::post('/assemblies/{assembly}/release', [AssemblyController::class, 'release'])->name('assemblies.release');
+    Route::post('/assemblies/{assembly}/deconstruct', [AssemblyController::class, 'deconstruct'])->name('assemblies.deconstruct');
     Route::get('/assemblies/{assembly}/pdf', [AssemblyController::class, 'pdf'])->name('assemblies.pdf');
     Route::delete('/assemblies/selected', [AssemblyController::class, 'destroySelected'])->name('assemblies.destroy-selected');
     Route::resource('assemblies', AssemblyController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);

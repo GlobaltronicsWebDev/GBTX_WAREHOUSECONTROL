@@ -475,6 +475,94 @@ class AssemblyTest extends TestCase
             ->assertSessionHasErrors('assemblies.0');
     }
 
+    public function test_deconstruction_reverses_stock_transactions_and_notifies_users(): void
+    {
+        config(['assembly.enabled' => true, 'audit.enabled' => true]);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $part = $this->item($warehouse, 'Part', 10);
+        $finished = $this->item($warehouse, 'Finished item', 2);
+
+        // Create and release assembly
+        $this->actingAs($admin)->post(route('admin.assemblies.store'), [
+            'finished_inventory_item_id' => $finished->id,
+            'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 3]],
+        ])->assertRedirect();
+        $assembly = Assembly::query()->firstOrFail();
+
+        $this->post(route('admin.assemblies.release', $assembly))->assertRedirect();
+
+        $this->assertSame(7, $part->fresh()->available_qty);
+        $this->assertSame(3, $finished->fresh()->available_qty);
+        $this->assertSame('released', $assembly->fresh()->status);
+        $this->assertDatabaseCount('stock_transactions', 2);
+
+        // Deconstruct the assembly
+        $this->actingAs($admin)->post(route('admin.assemblies.deconstruct', $assembly))->assertRedirect();
+
+        // Verify stock was reversed
+        $this->assertSame(10, $part->fresh()->available_qty);
+        $this->assertSame(2, $finished->fresh()->available_qty);
+        $this->assertSame('deconstructed', $assembly->fresh()->status);
+
+        // Verify reverse transactions were created
+        $this->assertDatabaseCount('stock_transactions', 4);
+        $this->assertNotNull($assembly->fresh()->reverse_stock_in_id);
+        $this->assertNotNull($assembly->fresh()->reverse_stock_out_id);
+        $this->assertNotNull($assembly->fresh()->deconstructed_by);
+        $this->assertNotNull($assembly->fresh()->deconstructed_at);
+
+        // Verify audit logs exist
+        $this->assertTrue(AuditLog::query()->where('subject_type', StockTransaction::class)->where('event', 'created')->where('actor_id', $admin->id)->count() >= 2);
+
+        // Verify reverse transactions show on assembly page
+        $this->get(route('admin.assemblies.show', $assembly))
+            ->assertSee('Reverse Assembly')
+            ->assertSee('Stock In')
+            ->assertSee('Stock Out');
+    }
+
+    public function test_deconstruction_requires_admin_and_released_status(): void
+    {
+        config(['assembly.enabled' => true]);
+        $user = User::factory()->create(['is_admin' => false]);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $warehouse = WarehouseLocation::factory()->create();
+        $part = $this->item($warehouse, 'Part', 10);
+        $finished = $this->item($warehouse, 'Finished item', 2);
+
+        // Create draft assembly
+        $this->actingAs($admin)->post(route('admin.assemblies.store'), [
+            'finished_inventory_item_id' => $finished->id,
+            'quantity' => 1,
+            'parts' => [['inventory_item_id' => $part->id, 'quantity' => 3]],
+        ]);
+        $assembly = Assembly::query()->firstOrFail();
+
+        // Non-admin cannot deconstruct draft
+        $this->actingAs($user)->from(route('admin.assemblies.show', $assembly))
+            ->post(route('admin.assemblies.deconstruct', $assembly))
+            ->assertStatus(403);
+
+        // Cannot deconstruct draft assembly even as admin
+        $this->actingAs($admin)->from(route('admin.assemblies.show', $assembly))
+            ->post(route('admin.assemblies.deconstruct', $assembly))
+            ->assertSessionHasErrors('assembly');
+
+        $this->assertSame('draft', $assembly->fresh()->status);
+
+        // Release then deconstruct should work
+        $this->post(route('admin.assemblies.release', $assembly))->assertRedirect();
+        $this->post(route('admin.assemblies.deconstruct', $assembly))->assertRedirect();
+        $this->assertSame('deconstructed', $assembly->fresh()->status);
+
+        // Cannot deconstruct twice
+        $this->from(route('admin.assemblies.show', $assembly))
+            ->post(route('admin.assemblies.deconstruct', $assembly))
+            ->assertSessionHasErrors('assembly');
+    }
+
     private function item(WarehouseLocation $warehouse, string $name, int $quantity): InventoryItem
     {
         return DatabaseHelper::createInventoryItem($warehouse, $name, $quantity);
