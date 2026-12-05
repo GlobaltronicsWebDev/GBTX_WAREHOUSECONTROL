@@ -17,10 +17,11 @@ class DatabaseHelper
             DB::table('inventory_items')->insert([
                 'tag_number' => $tagNumber,
                 'item_description' => $name,
+                'unit_of_measurement' => 'PCS',
                 'on_hand' => $quantity,
                 'total_on_hand' => $quantity,
                 'available_qty' => $quantity,
-                'status_qty' => 0,  // Provide default for not null
+                'status_qty' => 0,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

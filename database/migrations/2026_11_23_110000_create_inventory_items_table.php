@@ -18,7 +18,7 @@ return new class extends Migration
             $table->text('item_description');
             $table->string('location')->nullable()->index();
             $table->unsignedBigInteger('warehouse_location_id')->nullable()->index();
-            $table->string('unit_of_measurement')->default('PCS');
+            $table->string('unit_of_measurement')->nullable();
             $table->integer('on_hand')->nullable();
             $table->integer('total_on_hand')->nullable();
             $table->decimal('per_panel_sqm', 10, 2)->nullable();
