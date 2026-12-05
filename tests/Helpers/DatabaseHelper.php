@@ -11,13 +11,16 @@ class DatabaseHelper
     public static function createInventoryItem(WarehouseLocation $warehouse, string $name, int $quantity): InventoryItem
     {
         try {
-            // Create with minimal columns first
+            // Create with minimal columns first - provide sensible defaults for NOT NULL columns
             $tagNumber = 'TAG'.rand(10000, 99999);
-
+            
             DB::table('inventory_items')->insert([
                 'tag_number' => $tagNumber,
                 'item_description' => $name,
                 'on_hand' => $quantity,
+                'total_on_hand' => $quantity,
+                'available_qty' => $quantity,
+                'status_qty' => 0,  // Provide default for not null
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -33,12 +36,11 @@ class DatabaseHelper
                 'manufacturer' => 'Test',
                 'model_pixel_pitch' => '1',
                 'unit_of_measurement' => 'PCS',
-                'total_on_hand' => $quantity,
-                'available_qty' => $quantity,
             ]);
 
             return $item->fresh();
         } catch (\Exception $e) {
+            error_log("Error creating inventory item: " . $e->getMessage());
             throw new \Exception('Failed to create inventory item: '.$e->getMessage());
         }
     }

@@ -41,6 +41,11 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
         });
+        
+        // Set proper defaults using raw SQL to avoid SQLite syntax issues
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::statement('UPDATE sqlite_sequence SET seq = 0 WHERE name="inventory_items"');
+        }
     }
 
     public function down(): void
