@@ -9,6 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         $validUnits = "'PCS','PC','EACH','UNIT','BOX','METER','CM','MILIMETER','INCH','ROLL','ROLLS','CASE'";
+        $driver = DB::getDriverName();
 
         foreach ([
             'inventory_items',
@@ -21,7 +22,15 @@ return new class extends Migration
 
             $trigger = 'check_'.$table.'_uom';
 
-            DB::statement("DROP TRIGGER IF EXISTS {$trigger}");
+            $this->createTrigger($table, $trigger, $validUnits, $driver);
+        }
+    }
+
+    private function createTrigger(string $table, string $trigger, string $validUnits, string $driver): void
+    {
+        DB::statement("DROP TRIGGER IF EXISTS {$trigger}");
+
+        if ($driver === 'sqlite') {
             DB::statement("
                 CREATE TRIGGER {$trigger}
                 BEFORE INSERT ON {$table}
@@ -32,7 +41,21 @@ return new class extends Migration
                     SELECT RAISE(ABORT, 'Invalid unit of measurement');
                 END
             ");
+
+            return;
         }
+
+        DB::statement("
+            CREATE TRIGGER {$trigger}
+            BEFORE INSERT ON {$table}
+            FOR EACH ROW
+            BEGIN
+                IF NEW.unit_of_measurement IS NULL
+                    OR NEW.unit_of_measurement NOT IN ({$validUnits}) THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid unit of measurement';
+                END IF;
+            END
+        ");
     }
 
     public function down(): void
