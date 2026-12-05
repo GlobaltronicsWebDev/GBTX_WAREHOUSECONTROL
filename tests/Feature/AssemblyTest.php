@@ -12,6 +12,7 @@ use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Helpers\DatabaseHelper;
 use Tests\TestCase;
 
 class AssemblyTest extends TestCase
@@ -476,14 +477,6 @@ class AssemblyTest extends TestCase
 
     private function item(WarehouseLocation $warehouse, string $name, int $quantity): InventoryItem
     {
-        return InventoryItem::factory()
-            ->for($warehouse, 'warehouseLocation')
-            ->create([
-                'item_description' => $name,
-                'location' => $warehouse->name,
-                'available_qty' => $quantity,
-                'on_hand' => $quantity,
-                'total_on_hand' => $quantity,
-            ]);
+        return DatabaseHelper::createInventoryItem($warehouse, $name, $quantity);
     }
 }
