@@ -16,11 +16,13 @@ use App\Http\Controllers\Admin\StockTransactionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WarehouseDashboardController;
 use App\Http\Controllers\Admin\WarehouseLocationController;
+use App\Mail\MyTestEmail;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -242,5 +244,15 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/settings/credentials', [CredentialController::class, 'index'])->name('settings.credentials');
         Route::put('/settings/credentials/profile', [CredentialController::class, 'updateProfile'])->name('settings.credentials.profile');
         Route::put('/settings/credentials/password', [CredentialController::class, 'updatePassword'])->name('settings.credentials.password');
+
+        Route::get('/testroute', function () {
+            return view('mail.test');
+        })->name('test-email');
+
+        Route::post('/testroute', function () {
+            Mail::to('mark.estoesta@globaltronics.net')->send(new MyTestEmail('there'));
+
+            return redirect()->route('admin.test-email')->with('status', 'Test email accepted for delivery.');
+        })->middleware('throttle:6,1')->name('test-email.send');
     });
 });
