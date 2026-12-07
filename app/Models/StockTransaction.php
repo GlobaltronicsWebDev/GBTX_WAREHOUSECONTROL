@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
 
 class StockTransaction extends Model
 {
@@ -29,6 +32,28 @@ class StockTransaction extends Model
         return [
             'transaction_date' => 'date',
         ];
+    }
+
+    public static function generateReferenceNumber(string $type, string $transactionDate): string
+    {
+        $prefix = match ($type) {
+            'in' => 'SI',
+            'out' => 'SO',
+            default => throw new InvalidArgumentException('Invalid stock transaction type.'),
+        };
+
+        if (DB::transactionLevel() === 0) {
+            throw new RuntimeException('A database transaction is required to generate a stock reference.');
+        }
+
+        $sequence = DB::table('stock_transaction_sequences')->where('id', 1);
+        if ($sequence->increment('last_number') !== 1) {
+            throw new RuntimeException('The stock transaction sequence is missing.');
+        }
+
+        $number = $sequence->value('last_number');
+
+        return $prefix.'-'.substr($transactionDate, 0, 4).'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
     }
 
     /**

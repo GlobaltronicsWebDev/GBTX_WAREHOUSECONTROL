@@ -12,7 +12,7 @@ class Assembly extends Model
 
     protected function casts(): array
     {
-        return ['released_at' => 'datetime'];
+        return ['released_at' => 'datetime', 'deconstructed_at' => 'datetime'];
     }
 
     public function finishedItem(): BelongsTo
@@ -33,5 +33,20 @@ class Assembly extends Model
     public function stockIn(): BelongsTo
     {
         return $this->belongsTo(StockTransaction::class, 'stock_in_id');
+    }
+
+    public function reverseStockOut(): BelongsTo
+    {
+        return $this->belongsTo(StockTransaction::class, 'reverse_stock_out_id');
+    }
+
+    public function reverseStockIn(): BelongsTo
+    {
+        return $this->belongsTo(StockTransaction::class, 'reverse_stock_in_id');
+    }
+
+    public function deconstructedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deconstructed_by');
     }
 }

@@ -4,8 +4,8 @@
     $transactionLabel = $type === 'in' ? 'Stock In' : 'Stock Out';
 @endphp
 
-@section('title', $transactionLabel.' '.$transaction->reference_number)
-@section('breadcrumb', 'Inventory / '.$transactionLabel.' / '.$transaction->reference_number)
+@section('title', $transactionLabel.' '.e($transaction->reference_number))
+@section('breadcrumb', 'Inventory / '.$transactionLabel.' / '.e($transaction->reference_number))
 
 @section('content')
     <style>

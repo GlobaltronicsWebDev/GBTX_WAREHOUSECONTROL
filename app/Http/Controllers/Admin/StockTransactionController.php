@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\StockTransaction;
@@ -52,8 +53,10 @@ class StockTransactionController extends Controller
 
     public function store(Request $request, StockTransactionWriter $writer): RedirectResponse
     {
-        $type = $this->transactionType($request);
-        $sharedRules = [
+        $request->merge(['type' => $request->route('transactionType')]);
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(['in', 'out'])],
             'transaction_date' => ['required', 'date_format:Y-m-d'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*' => ['required', 'array:inventory_item_id,quantity,unit_of_measurement'],
@@ -64,34 +67,47 @@ class StockTransactionController extends Controller
                 Rule::exists('inventory_items', 'id')->whereNull('deleted_at'),
             ],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
-            'lines.*.unit_of_measurement' => ['required', 'string', 'max:50'],
+            'lines.*.unit_of_measurement' => ['required', Rule::in(UnitOfMeasurement::values())],
             'remarks' => ['nullable', 'string', 'max:10000'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-        ];
-        $typeRules = $type === 'in'
-            ? [
-                'purchase_order_number' => ['nullable', 'string', 'max:255'],
-                'supplier_name' => ['required', 'string', 'max:255'],
-                'received_by' => ['required', 'string', 'max:255'],
-            ]
-            : [
-                'request_number' => ['nullable', 'string', 'max:255'],
-                'department_customer' => ['required', 'string', 'max:255'],
-                'released_by' => ['required', 'string', 'max:255'],
-                'received_by' => ['required', 'string', 'max:255'],
-            ];
-        $validated = $request->validate($sharedRules + $typeRules);
+            'purchase_order_number' => ['nullable', 'string', 'max:255'],
+            'supplier_name' => ['required_if:type,in', 'nullable', 'string', 'max:255'],
+            'request_number' => ['nullable', 'string', 'max:255'],
+            'department_customer' => ['required_if:type,out', 'nullable', 'string', 'max:255'],
+            'released_by' => ['required_if:type,out', 'nullable', 'string', 'max:255'],
+            'received_by' => ['required', 'string', 'max:255'],
+        ]);
 
-        $transaction = $writer->create(
-            $type,
-            $validated,
-            $request->user()->id,
-            $request->file('attachment'),
-        );
+        $dataIn = [
+            'transaction_date' => $validated['transaction_date'],
+            'purchase_order_number' => $validated['purchase_order_number'] ?? null,
+            'supplier_name' => $validated['supplier_name'] ?? null,
+            'received_by' => $validated['received_by'],
+            'remarks' => $validated['remarks'] ?? null,
+            'lines' => $validated['lines'],
+        ];
+
+        $dataOut = [
+            'transaction_date' => $validated['transaction_date'],
+            'request_number' => $validated['request_number'] ?? null,
+            'department_customer' => $validated['department_customer'] ?? null,
+            'released_by' => $validated['released_by'] ?? null,
+            'received_by' => $validated['received_by'],
+            'remarks' => $validated['remarks'] ?? null,
+            'lines' => $validated['lines'],
+        ];
+
+        if ($validated['type'] === 'in') {
+            $transaction = $writer->create('in', $dataIn, $request->user()->id, $request->file('attachment'));
+        } elseif ($validated['type'] === 'out') {
+            $transaction = $writer->create('out', $dataOut, $request->user()->id, $request->file('attachment'));
+        } else {
+            abort(404);
+        }
 
         return redirect()
-            ->route($this->routeName($type, 'show'), $transaction)
-            ->with('status', ucfirst("Stock {$type}").' transaction saved successfully.');
+            ->route($this->routeName($validated['type'], 'show'), $transaction)
+            ->with('status', ucfirst("Stock {$validated['type']}").' transaction saved successfully.');
     }
 
     public function show(Request $request, StockTransaction $transaction): View

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\UnitOfMeasurement;
 use App\Models\InventoryItem;
 use App\Models\WarehouseLocation;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +32,7 @@ class InventoryItemValidator
             'manufacturer' => ['nullable', 'string', 'max:255'],
             'model_pixel_pitch' => ['nullable', 'string', 'max:255'],
             'item_description' => ['required', 'string', 'max:10000'],
-            'unit_of_measurement' => ['sometimes', 'required', 'string', 'max:50'],
+            'unit_of_measurement' => ['sometimes', 'required', Rule::in(UnitOfMeasurement::values())],
             'warehouse_location_id' => [$allowMissingWarehouse ? 'nullable' : 'required', 'integer', $warehouseRule],
             'on_hand' => ['required', 'integer', 'min:0'],
             'total_on_hand' => ['required', 'integer', 'min:0'],

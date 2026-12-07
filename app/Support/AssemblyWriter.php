@@ -164,4 +164,72 @@ class AssemblyWriter
             return $assembly;
         });
     }
+
+    public function deconstruct(Assembly $assembly, User $user, StockTransactionWriter $stockWriter): Assembly
+    {
+        return DB::transaction(function () use ($assembly, $user, $stockWriter): Assembly {
+            $assembly = Assembly::query()->lockForUpdate()->findOrFail($assembly->id);
+            if ($assembly->status !== 'released') {
+                throw ValidationException::withMessages(['assembly' => 'Only released assemblies can be deconstructed.']);
+            }
+            if ($assembly->deconstructed_at !== null) {
+                throw ValidationException::withMessages(['assembly' => 'This assembly has already been deconstructed.']);
+            }
+
+            $assembly->load('parts');
+            $ids = $assembly->parts->pluck('inventory_item_id')->push($assembly->finished_inventory_item_id)->unique();
+            $items = InventoryItem::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            $date = now()->toDateString();
+            $reference = 'Reverse Assembly #'.$assembly->id;
+
+            // Reverse Stock Out: Stock In the parts that were removed
+            $reverseOut = $stockWriter->create('in', [
+                'transaction_date' => $date,
+                'supplier_name' => $reference,
+                'received_by' => $user->name,
+                'lines' => $assembly->parts->map(fn ($part) => [
+                    'inventory_item_id' => $part->inventory_item_id,
+                    'quantity' => $part->quantity,
+                    'unit_of_measurement' => $items->get($part->inventory_item_id)->unit_of_measurement,
+                ])->all(),
+            ], $user->id, null);
+
+            // Reverse Stock In: Stock Out the finished item
+            $reverseIn = $stockWriter->create('out', [
+                'transaction_date' => $date,
+                'department_customer' => $reference,
+                'released_by' => $user->name,
+                'received_by' => $user->name,
+                'lines' => [[
+                    'inventory_item_id' => $assembly->finished_inventory_item_id,
+                    'quantity' => $assembly->quantity,
+                    'unit_of_measurement' => $items->get($assembly->finished_inventory_item_id)->unit_of_measurement,
+                ]],
+            ], $user->id, null);
+
+            $assembly->forceFill([
+                'status' => 'deconstructed',
+                'deconstructed_by' => $user->id,
+                'deconstructed_at' => now(),
+                'reverse_stock_out_id' => $reverseOut->id,
+                'reverse_stock_in_id' => $reverseIn->id,
+            ])->saveOrFail();
+
+            $finishedLine = $reverseIn->lines()->firstOrFail();
+            $recipients = User::query()->warehouseNotificationRecipients($user->id)->get();
+            foreach ($recipients as $recipient) {
+                TransactionNotification::log(
+                    title: 'Assembly #'.$assembly->id.' deconstructed',
+                    message: $finishedLine->product_name.': -'.$finishedLine->quantity.'; stock after deconstruction: '.$finishedLine->stock_after.' '.$finishedLine->unit_of_measurement.'. View assembly for all stock changes.',
+                    type: 'assembly_deconstructed',
+                    referenceId: (string) $assembly->id,
+                    actor: $user,
+                    targetUserId: $recipient->id,
+                );
+            }
+
+            return $assembly;
+        });
+    }
 }

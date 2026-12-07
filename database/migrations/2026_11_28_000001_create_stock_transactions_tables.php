@@ -9,10 +9,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('inventory_items', function (Blueprint $table): void {
-            $table->string('unit_of_measurement', 50)->default('PCS')->after('item_description');
-        });
-
         Schema::create('stock_transactions', function (Blueprint $table): void {
             $table->id();
             $table->string('reference_number')->nullable()->unique();
@@ -53,18 +49,10 @@ return new class extends Migration
     public function down(): void
     {
         if (DB::table('stock_transactions')->exists() || DB::table('stock_transaction_lines')->exists()) {
-            throw new \RuntimeException('Cannot remove stock transaction history while entries exist.');
-        }
-
-        if (DB::table('inventory_items')->where('unit_of_measurement', '!=', 'PCS')->exists()) {
-            throw new \RuntimeException('Cannot remove custom inventory units while inventory items use them.');
+            throw new RuntimeException('Cannot remove stock transaction history while entries exist.');
         }
 
         Schema::dropIfExists('stock_transaction_lines');
         Schema::dropIfExists('stock_transactions');
-
-        Schema::table('inventory_items', function (Blueprint $table): void {
-            $table->dropColumn('unit_of_measurement');
-        });
     }
 };

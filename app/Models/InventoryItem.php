@@ -46,6 +46,34 @@ class InventoryItem extends Model
 
     use SoftDeletes;
 
+    protected $fillable = [
+        'tag_number',
+        'date_received',
+        'po_sku_number',
+        'manufacturer',
+        'model_pixel_pitch',
+        'item_description',
+        'unit_of_measurement',
+        'location',
+        'warehouse_location_id',
+        'sub_location',
+        'on_hand',
+        'total_on_hand',
+        'per_panel_sqm',
+        'total_available_sqm',
+        'available_qty',
+        'available_sqm',
+        'reservation_qty',
+        'reservation_project_details',
+        'history_qty',
+        'history_project',
+        'original_qty',
+        'status_qty',
+        'status_particular',
+        'remarks',
+        'created_by',
+    ];
+
     /**
      * @return array<string, string>
      */

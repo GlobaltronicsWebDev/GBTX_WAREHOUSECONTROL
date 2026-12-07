@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryReceipt;
 use App\Models\InventoryItem;

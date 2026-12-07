@@ -17,23 +17,35 @@ return new class extends Migration
             $table->string('model_pixel_pitch')->nullable()->index();
             $table->text('item_description');
             $table->string('location')->nullable()->index();
-            $table->unsignedInteger('on_hand')->default(0);
-            $table->unsignedInteger('total_on_hand')->default(0);
-            $table->decimal('per_panel_sqm', 10, 2)->default(0);
-            $table->decimal('total_available_sqm', 12, 2)->default(0);
-            $table->unsignedInteger('available_qty')->default(0);
-            $table->decimal('available_sqm', 12, 2)->default(0);
-            $table->unsignedInteger('reservation_qty')->default(0);
+            $table->unsignedBigInteger('warehouse_location_id')->nullable()->index();
+            $table->string('unit_of_measurement')->nullable();
+            $table->integer('on_hand')->nullable();
+            $table->integer('total_on_hand')->nullable();
+            $table->decimal('per_panel_sqm', 10, 2)->nullable();
+            $table->decimal('total_available_sqm', 12, 2)->nullable();
+            $table->integer('available_qty')->nullable();
+            $table->decimal('available_sqm', 12, 2)->nullable();
+            $table->integer('reservation_qty')->nullable();
             $table->text('reservation_project_details')->nullable();
-            $table->unsignedInteger('history_qty')->default(0);
+            $table->text('reservation_remarks')->nullable();
+            $table->integer('history_qty')->nullable();
             $table->text('history_project')->nullable();
-            $table->unsignedInteger('original_qty')->default(0);
-            $table->unsignedInteger('status_qty')->default(0);
+            $table->integer('original_qty')->nullable();
+            $table->integer('original_quantity')->nullable();
+            $table->integer('status_qty')->nullable();
             $table->string('status_particular')->nullable();
             $table->text('remarks')->nullable();
+            $table->string('sub_location')->nullable();
+            $table->json('movement_history')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
+            $table->softDeletes();
         });
+        
+        // Set proper defaults using raw SQL to avoid SQLite syntax issues
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::statement('UPDATE sqlite_sequence SET seq = 0 WHERE name="inventory_items"');
+        }
     }
 
     public function down(): void
