@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -24,7 +25,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'mark.estoesta@globaltronics.net'],
             [
                 'name' => 'Mark Estoesta',
-                'password' => 'GlobaltronicsAdmin@2026',
+                'password' => Hash::make('GlobaltronicsAdmin@2026'),
             ]
         );
         $itAdminRole = Role::where('slug', 'it-admin')->first();
@@ -37,7 +38,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'joshua.labios@globaltronics.net'],
             [
                 'name' => 'Joshua Labios',
-                'password' => 'GlobaltronicsAdmin@2026',
+                'password' => Hash::make('GlobaltronicsAdmin@2026'),
             ]
         );
         $warehouseAdminRole = Role::where('slug', 'warehouse-admin')->first();
@@ -50,7 +51,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'staff@globaltronics.net'],
             [
                 'name' => 'Warehouse Staff User',
-                'password' => 'GlobaltronicsUser@2026',
+                'password' => Hash::make('GlobaltronicsUser@2026'),
             ]
         );
         $staffRole = Role::where('slug', 'warehouse-staff')->first();
@@ -64,7 +65,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'ariel.moro@globaltronics.net'],
             [
                 'name' => 'Ariel Moro',
-                'password' => 'GlobaltronicsTech@2026',
+                'password' => Hash::make('GlobaltronicsTech@2026'),
             ]
         );
         if ($techRole) {
