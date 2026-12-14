@@ -1,4 +1,9 @@
 <div class="flex items-center gap-2">
+    <button type="button" data-inventory-open aria-label="View details for {{ $item->item_description }}" title="Brief details" class="inline-flex p-1 text-slate-500 hover:text-[#2563EB]">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/>
+        </svg>
+    </button>
     <a href="{{ route('admin.inventory.movements', $item) }}" aria-label="Movement history for {{ $item->item_description }}" title="Movement history" class="inline-flex p-1 text-[11px] text-[#2563EB] underline">History</a>
     <a href="{{ route('admin.inventory.edit', $item) }}" aria-label="Edit {{ $item->item_description }}" title="Edit" class="inline-flex p-1 text-slate-500 hover:text-[#2563EB]">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">

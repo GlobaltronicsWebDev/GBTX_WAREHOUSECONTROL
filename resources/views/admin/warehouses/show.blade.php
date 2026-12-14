@@ -156,7 +156,7 @@
                         </thead>
                         <tbody class="border-[#E5E7EB] [&>tr]:border-inherit [&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-inherit">
                             @foreach ($items as $item)
-                                <tr>
+                                <tr data-inventory-detail="{{ json_encode($item->toDetailPayload($location->name)) }}" class="cursor-pointer transition-colors hover:bg-[#F8F9FA]">
                                     @if ($selectedSubLocation === null && Auth::user()->canDeleteInventoryItems())
                                         <td class="px-4 py-2">
                                             <input type="checkbox" name="items[]" value="{{ $item->id }}" form="delete-selected-items" aria-label="Select {{ $item->item_description }}" data-warehouse-item>
@@ -197,6 +197,8 @@
             @endif
         </section>
     </div>
+
+    @include('admin.inventory._detail_drawer')
 @endsection
 
 @push('scripts')

@@ -66,7 +66,7 @@
                 </thead>
                 <tbody class="divide-y divide-[#E5E7EB] text-slate-700">
                     @forelse ($items as $item)
-                        <tr>
+                        <tr data-inventory-detail="{{ json_encode($item->toDetailPayload()) }}" class="cursor-pointer transition-colors hover:bg-[#F8F9FA]">
                             @if (Auth::user()->canDeleteInventoryItems())
                                 <td class="px-3 py-2">
                                     <input type="checkbox" name="items[]" value="{{ $item->id }}" form="delete-selected-inventory" aria-label="Select {{ $item->item_description }}" data-inventory-item>
@@ -104,6 +104,8 @@
 
         {{ $items->links() }}
     </div>
+
+    @include('admin.inventory._detail_drawer')
 @endsection
 
 @push('scripts')
