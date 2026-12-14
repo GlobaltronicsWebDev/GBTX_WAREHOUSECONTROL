@@ -1,12 +1,15 @@
 <div
     id="inventoryDetailBackdrop"
     class="fixed inset-0 z-40 hidden bg-slate-950/30 transition-opacity"
+    style="display: none;"
     aria-hidden="true"
 ></div>
 
 <aside
     id="inventoryDetailDrawer"
     class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md translate-x-full flex-col border-l border-[#E5E7EB] bg-white shadow-2xl transition-transform duration-200"
+    style="transform: translateX(100%);"
+    data-drawer-open="false"
     role="dialog"
     aria-modal="true"
     aria-labelledby="inventoryDrawerTitle"
@@ -161,7 +164,6 @@
             };
 
             const closeDrawer = () => {
-                // Move focus out of the drawer BEFORE setting aria-hidden="true"
                 if (drawer.contains(document.activeElement)) {
                     if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
                         lastFocusedElement.focus();
@@ -171,13 +173,16 @@
                 }
 
                 drawer.classList.add('translate-x-full');
+                drawer.style.transform = 'translateX(100%)';
+                drawer.dataset.drawerOpen = 'false';
                 drawer.setAttribute('aria-hidden', 'true');
 
                 backdrop.classList.add('hidden');
+                backdrop.style.display = 'none';
                 backdrop.setAttribute('aria-hidden', 'true');
             };
 
-            const openDrawer = (item, triggerEl = null) => {
+            const openDrawer = (item = {}, triggerEl = null) => {
                 lastFocusedElement = triggerEl || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 
                 const unit = item.unit_of_measurement || 'PCS';
@@ -195,7 +200,7 @@
                     : (item.item_description || 'Item Details');
                 const subtitleParts = [item.manufacturer, unit].filter((v) => v && v !== '—');
 
-                setText('inventoryDrawerTag', item.tag_number && item.tag_number !== '—' ? `TAG: ${item.tag_number}` : `ITEM #${item.id}`);
+                setText('inventoryDrawerTag', item.tag_number && item.tag_number !== '—' ? `TAG: ${item.tag_number}` : (item.id ? `ITEM #${item.id}` : '—'));
                 setText('inventoryDrawerTitle', titleText);
                 setText('inventoryDrawerSubtitle', subtitleParts.join(' • ') || 'Inventory Record');
                 setText('inventoryDrawerDescription', item.item_description || '—');
@@ -260,10 +265,14 @@
                 }
 
                 backdrop.classList.remove('hidden');
+                backdrop.style.display = 'block';
+                backdrop.setAttribute('aria-hidden', 'false');
+
                 drawer.classList.remove('translate-x-full');
+                drawer.style.transform = 'translateX(0)';
+                drawer.dataset.drawerOpen = 'true';
                 drawer.setAttribute('aria-hidden', 'false');
 
-                // Move focus into the drawer when opened
                 requestAnimationFrame(() => {
                     closeBtn?.focus();
                 });
@@ -280,14 +289,22 @@
                 }
             };
 
+            const handleCloseClick = (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                closeDrawer();
+            };
+
+            closeBtn?.addEventListener('click', handleCloseClick, true);
+            dismissBtn?.addEventListener('click', handleCloseClick, true);
+
             document.addEventListener('click', (event) => {
                 const target = event.target instanceof Element ? event.target : null;
                 if (!target) return;
 
                 if (target.closest('#inventoryDrawerClose, #inventoryDrawerDismiss')) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    closeDrawer();
+                    handleCloseClick(event);
                     return;
                 }
 
