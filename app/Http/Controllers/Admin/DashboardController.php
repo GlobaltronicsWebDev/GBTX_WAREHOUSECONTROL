@@ -315,7 +315,8 @@ class DashboardController extends Controller
             actor: $request->user(),
         );
 
-        return redirect()->route('admin.dashboard')->with('status', "SRF #{$validated['srf_number']} submitted for warehouse review.");
+        return $this->redirectAfterSrf($request, $validated['srf_number'])
+            ->with('status', "SRF #{$validated['srf_number']} submitted for warehouse review.");
     }
 
     public function verifyInstallationSrf(Request $request, SrfRequisition $srf): RedirectResponse
@@ -354,8 +355,17 @@ class DashboardController extends Controller
             actor: $user,
         );
 
-        return redirect()->route('admin.dashboard')
+        return $this->redirectAfterSrf($request, $srf->srf_number)
             ->with('status', "SRF #{$srf->srf_number} marked {$decisionLabel} by {$user->name}.");
+    }
+
+    private function redirectAfterSrf(Request $request, string $srfNumber): RedirectResponse
+    {
+        if ($request->input('return_to') === 'procurement') {
+            return redirect()->route('admin.procurement.requisitions.show', ['srfNumber' => $srfNumber]);
+        }
+
+        return redirect()->route('admin.dashboard');
     }
 
     public function markNotificationRead(TransactionNotification $notification): RedirectResponse

@@ -10,7 +10,11 @@ use App\Http\Controllers\Admin\DeliveryReceiptController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\InventoryCsvController;
 use App\Http\Controllers\Admin\InventoryItemController;
+use App\Http\Controllers\Admin\PaymentRequestController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\PurchaseRequestController;
+use App\Http\Controllers\Admin\RequisitionController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\StockTransactionController;
 use App\Http\Controllers\Admin\UserController;
@@ -68,6 +72,26 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/reports', [DashboardController::class, 'reports'])->name('reports.index');
     Route::get('/reports/audit', [AuditLogController::class, 'index'])->name('reports.audit');
     Route::get('/reports/transactions', [DashboardController::class, 'transactionReport'])->name('reports.transactions');
+
+    Route::prefix('procurement')->name('procurement.')->group(function () {
+        Route::get('/requisitions', [RequisitionController::class, 'index'])->name('requisitions.index');
+        Route::get('/requisitions/create', [RequisitionController::class, 'create'])->name('requisitions.create');
+        Route::get('/requisitions/{srfNumber}', [RequisitionController::class, 'show'])->where('srfNumber', '.+')->name('requisitions.show');
+
+        Route::post('/purchase-requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('purchase-requests.submit');
+        Route::post('/purchase-requests/{purchase_request}/decide', [PurchaseRequestController::class, 'decide'])->name('purchase-requests.decide');
+        Route::resource('purchase-requests', PurchaseRequestController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+
+        Route::post('/purchase-orders/{purchase_order}/issue', [PurchaseOrderController::class, 'issue'])->name('purchase-orders.issue');
+        Route::post('/purchase-orders/{purchase_order}/close', [PurchaseOrderController::class, 'close'])->name('purchase-orders.close');
+        Route::post('/purchase-orders/{purchase_order}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+        Route::resource('purchase-orders', PurchaseOrderController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+
+        Route::post('/payment-requests/{payment_request}/submit', [PaymentRequestController::class, 'submit'])->name('payment-requests.submit');
+        Route::post('/payment-requests/{payment_request}/decide', [PaymentRequestController::class, 'decide'])->name('payment-requests.decide');
+        Route::post('/payment-requests/{payment_request}/pay', [PaymentRequestController::class, 'pay'])->name('payment-requests.pay');
+        Route::resource('payment-requests', PaymentRequestController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+    });
 
     // SRF request, approval, and history
     Route::get('/srf/approved', [DashboardController::class, 'approvedSrf'])->name('srf.approved');
