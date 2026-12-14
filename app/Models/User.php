@@ -160,6 +160,22 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Send the email verification notification and report transport failures without crashing the request.
+     */
+    public function trySendEmailVerificationNotification(): bool
+    {
+        try {
+            $this->sendEmailVerificationNotification();
+
+            return true;
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
+    }
+
+    /**
      * Get the primary role for the user.
      */
     public function getPrimaryRoleAttribute(): ?Role

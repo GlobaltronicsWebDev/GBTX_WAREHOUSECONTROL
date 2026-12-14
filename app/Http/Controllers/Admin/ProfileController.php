@@ -96,7 +96,12 @@ class ProfileController extends Controller
 
         $status = 'Your account information was updated successfully.';
         if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
+            if (! $user->trySendEmailVerificationNotification()) {
+                return redirect()->route('admin.settings.profile')
+                    ->with('status', $status)
+                    ->withErrors(['email' => 'Your email was updated, but the verification email could not be sent. Please check the mail server configuration and try resending.']);
+            }
+
             $status .= ' A verification email has been sent to your new email address.';
         }
 

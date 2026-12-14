@@ -142,7 +142,11 @@ Route::post('/email/verification-notification', function (Request $request) {
         return redirect()->route('admin.settings.profile')->with('status', 'Your email address is already verified.');
     }
 
-    $request->user()->sendEmailVerificationNotification();
+    if (! $request->user()->trySendEmailVerificationNotification()) {
+        return redirect()->route('admin.settings.profile')->withErrors([
+            'email' => 'Unable to send the verification email. Please check the mail server configuration in .env and review storage/logs/laravel.log.',
+        ]);
+    }
 
     return redirect()->route('admin.settings.profile')->with('status', 'A verification email has been sent.');
 })->middleware(['auth', 'throttle:6,1'])->name('verification.send');

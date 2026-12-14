@@ -149,9 +149,7 @@ class UserController extends Controller
         }
 
         $user->save();
-        if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
-        }
+        $verificationFailed = $emailChanged && ! $user->trySendEmailVerificationNotification();
 
         if (isset($validated['roles'])) {
             // Prevent removing last admin role if this is the only IT admin
@@ -173,8 +171,14 @@ class UserController extends Controller
             });
         }
 
-        return redirect()->route('admin.users.index')
+        $redirect = redirect()->route('admin.users.index')
             ->with('status', "User account '{$user->name}' was successfully updated.");
+
+        if ($verificationFailed) {
+            $redirect->withErrors(['email' => 'User updated, but the verification email could not be sent. Check mail configuration.']);
+        }
+
+        return $redirect;
     }
 
     /**

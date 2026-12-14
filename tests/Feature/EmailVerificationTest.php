@@ -66,4 +66,18 @@ class EmailVerificationTest extends TestCase
     {
         $this->post(route('verification.send'))->assertRedirect(route('login'));
     }
+
+    public function test_mail_transport_failure_returns_validation_error_instead_of_server_error(): void
+    {
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new \RuntimeException('SMTP connection failed'));
+
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->post(route('verification.send'))
+            ->assertRedirect(route('admin.settings.profile'))
+            ->assertSessionHasErrors('email');
+    }
 }
