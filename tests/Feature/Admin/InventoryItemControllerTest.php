@@ -749,6 +749,34 @@ class InventoryItemControllerTest extends TestCase
         $this->assertNotSoftDeleted($item);
     }
 
+    public function test_inventory_and_warehouse_tables_include_right_side_detail_drawer_payload(): void
+    {
+        $user = User::factory()->create();
+        $warehouse = WarehouseLocation::factory()->create(['name' => 'Marikina']);
+        $item = InventoryItem::create([
+            'tag_number' => 'TAG-DRAWER-01',
+            'manufacturer' => 'Unilumin',
+            'model_pixel_pitch' => 'Upad IV P2.6',
+            'item_description' => 'Indoor 500x500mm Rental Cabinet',
+            'warehouse_location_id' => $warehouse->id,
+            'location' => 'Marikina',
+            'available_qty' => 12,
+            'total_on_hand' => 15,
+            'remarks' => 'Ready for staging',
+        ]);
+
+        foreach ([route('admin.inventory.index'), route('admin.warehouses.show', $warehouse)] as $url) {
+            $this->actingAs($user)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('id="inventoryDetailDrawer"', false)
+                ->assertSee('data-inventory-detail=', false)
+                ->assertSee('Indoor 500x500mm Rental Cabinet')
+                ->assertSee('TAG-DRAWER-01')
+                ->assertSee('Ready for staging');
+        }
+    }
+
     /**
      * @return array<string, int|string>
      */

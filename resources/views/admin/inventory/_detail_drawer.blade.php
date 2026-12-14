@@ -152,9 +152,9 @@
                     return { label: 'Low Stock', classes: 'bg-amber-100 text-amber-800' };
                 }
                 if (availableQty === 1) {
-                    return { label: 'Last Stock', classes: 'bg-orange-100 text-orange-800' };
+                    return { label: 'Last Stock', classes: 'bg-amber-100 text-amber-800' };
                 }
-                return { label: 'Out of Stock', classes: 'bg-red-100 text-red-700' };
+                return { label: 'Out of Stock', classes: 'bg-red-50 text-red-700' };
             };
 
             const closeDrawer = () => {
