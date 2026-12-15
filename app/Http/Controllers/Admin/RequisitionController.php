@@ -1,11 +1,13 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
-
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 use App\Http\Controllers\Controller;
 use App\Models\SrfRequisition;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+
 
 class RequisitionController extends Controller
 {
@@ -47,18 +49,27 @@ class RequisitionController extends Controller
     }
 
     public function create(): View
-    {
-        abort_unless(auth()->user()?->canManageSrf(), 403);
 
-        return view('admin.procurement.requisitions.create', [
-            'lines' => old('items', [[
-                'item_model' => '',
-                'item_description' => '',
-                'quantity' => 1,
-                'uom' => 'PCS',
-            ]]),
-        ]);
-    }
+   {
+    /** @var User|null $user */
+    $user = Auth::user();
+
+    abort_unless($user && method_exists($user, 'canManageSrf') && $user->canManageSrf(), 403);
+
+    $oldItems = old('items');
+    $lines = (is_array($oldItems) && $oldItems !== [])
+        ? array_values($oldItems)
+        : [[
+            'item_model' => '',
+            'item_description' => '',
+            'quantity' => 1,
+            'uom' => 'PCS',
+        ]];
+
+    return view('admin.procurement.requisitions.create', [
+        'lines' => $lines,
+    ]);
+}
 
     public function show(string $srfNumber): View
     {
