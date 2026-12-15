@@ -188,10 +188,10 @@
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
                     <div id="importMenu" class="sidebar-subnav hidden pb-1 pl-8">
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Shipments &amp; BL</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Customs Clearance</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Landed Costing</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Brokerage &amp; Duties</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Shipments &amp; BL</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Customs Clearance</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Landed Costing</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Brokerage &amp; Duties</button>
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="procurementMenu" aria-expanded="false" aria-controls="procurementMenu">
@@ -201,11 +201,11 @@
                         <span class="sidebar-copy flex-1">Procurement</span>
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
-                    <div id="procurementMenu" class="sidebar-subnav hidden pb-1 pl-8">
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Requisitions</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Purchase Orders</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Purchase Requests</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Payment Requests</button>
+                    <div id="procurementMenu"  class="sidebar-subnav hidden pb-1 pl-8">
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Requisitions</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Purchase Orders</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Purchase Requests</button>
+                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Payment Requests</button>
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.srf.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="approvalsMenu" aria-expanded="{{ request()->routeIs('admin.srf.*') ? 'true' : 'false' }}" aria-controls="approvalsMenu">
