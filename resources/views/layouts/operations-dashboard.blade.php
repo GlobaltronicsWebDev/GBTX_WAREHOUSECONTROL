@@ -193,11 +193,12 @@
                         <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Landed Costing</button>
                         <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Brokerage &amp; Duties</button>
                     </div>
-
-                   <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.procurement.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="procurementMenu" aria-expanded="{{ request()->routeIs('admin.procurement.*') ? 'true' : 'false' }}" aria-controls="procurementMenu">
+    <!-- //procurement -->
+<button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.procurement.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="procurementMenu" aria-expanded="{{ request()->routeIs('admin.procurement.*') ? 'true' : 'false' }}" aria-controls="procurementMenu">
     <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.2 11.2A2 2 0 0 0 9.2 17h8.9a2 2 0 0 0 1.9-1.4L22 9H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>
     </svg>
+
     <span class="sidebar-copy flex-1">Procurement</span>
     <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
 </button>
