@@ -2,6 +2,18 @@
 
 @section('title', 'User Accounts & Credentials')
 
+@php
+    $badgePalette = [
+        'purple' => 'bg-purple-50 text-purple-700 border-purple-200',
+        'amber' => 'bg-amber-50 text-amber-700 border-amber-200',
+        'emerald' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'sky' => 'bg-sky-50 text-sky-700 border-sky-200',
+        'indigo' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        'rose' => 'bg-rose-50 text-rose-700 border-rose-200',
+    ];
+    $defaultBadge = 'bg-blue-50 text-blue-700 border-blue-200';
+@endphp
+
 @section('content')
 <!-- Page Header -->
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
@@ -31,7 +43,7 @@
 <!-- FILTER & SEARCH TOOLBAR -->
 <div class="glass-panel bg-white p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-3 shadow-sm border border-slate-200">
     <form method="GET" action="{{ route('admin.users.index') }}" class="w-full flex flex-col sm:flex-row items-center gap-3">
-        
+
         <!-- Search Input -->
         <div class="relative flex-1 w-full">
             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -39,11 +51,11 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
             </div>
-            <input 
-                type="text" 
-                name="search" 
-                value="{{ $search }}" 
-                placeholder="Search user by name or email address..." 
+            <input
+                type="text"
+                name="search"
+                value="{{ $search }}"
+                placeholder="Search user by name or email address..."
                 class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all"
             />
         </div>
@@ -88,7 +100,7 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse ($users as $user)
                     <tr class="hover:bg-slate-50/80 transition-colors group">
-                        
+
                         <!-- User Name & Email -->
                         <td class="py-4 px-4">
                             <div class="flex items-center gap-3">
@@ -116,17 +128,7 @@
                         <td class="py-4 px-4">
                             <div class="flex flex-wrap gap-1.5">
                                 @forelse ($user->roles as $role)
-                                    @php
-                                        $colorClasses = match($role->badge_color) {
-                                            'purple' => 'bg-purple-50 text-purple-700 border-purple-200',
-                                            'amber' => 'bg-amber-50 text-amber-700 border-amber-200',
-                                            'emerald' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                                            'sky' => 'bg-sky-50 text-sky-700 border-sky-200',
-                                            'indigo' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                                            'rose' => 'bg-rose-50 text-rose-700 border-rose-200',
-                                            default => 'bg-blue-50 text-blue-700 border-blue-200',
-                                        };
-                                    @endphp
+                                    @php $colorClasses = $badgePalette[$role->badge_color] ?? $defaultBadge; @endphp
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border {{ $colorClasses }}">
                                         @if ($role->is_system)
                                             <svg class="w-3 h-3 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -165,53 +167,53 @@
                         <!-- Action Buttons -->
                         <td class="py-4 px-4 text-right">
                             <div class="inline-flex items-center gap-1.5">
-                                
-                                <!-- Edit Button -->
-                             <!-- Edit Button -->
-<button 
-    type="button" 
-    data-user='@json([
-        "id" => $user->id,
-        "name" => $user->name,
-        "email" => $user->email,
-        "department_id" => $user->department_id,
-        "company_id" => $user->company_id,
-        "role_ids" => $user->roles->pluck("id")->toArray(),
-        "is_self" => Auth::id() === $user->id,
-    ])'
-    onclick="openEditModal(JSON.parse(this.dataset.user))" 
-    class="p-2 rounded-lg bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 transition-colors" 
-    title="Edit user credentials and roles"
->
-    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-    </svg>
-</button>
 
-<!-- Delete Button -->
-@if (Auth::id() === $user->id)
-    <button type="button" disabled class="p-2 rounded-lg bg-slate-50 text-slate-300 cursor-not-allowed border border-slate-200" title="You cannot delete your own active account">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-    </button>
-@else
-    <button 
-        type="button" 
-        data-user='@json([
-            "id" => $user->id,
-            "name" => $user->name,
-            "email" => $user->email,
-        ])'
-        onclick="openDeleteModal(JSON.parse(this.dataset.user))" 
-        class="p-2 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600 transition-colors" 
-        title="Delete user account"
-    >
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-    </button>
-@endif
+                                <!-- Edit Button -->
+                                <button
+                                    type="button"
+                                    data-user='@json([
+                                        "id" => $user->id,
+                                        "name" => $user->name,
+                                        "email" => $user->email,
+                                        "department_id" => $user->department_id,
+                                        "company_id" => $user->company_id,
+                                        "role_ids" => $user->roles->pluck("id")->toArray(),
+                                        "is_self" => Auth::id() === $user->id,
+                                    ])'
+                                    onclick="openEditModal(JSON.parse(this.dataset.user))"
+                                    class="p-2 rounded-lg bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 transition-colors"
+                                    title="Edit user credentials and roles"
+                                >
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+
+                                <!-- Delete Button -->
+                                @if (Auth::id() === $user->id)
+                                    <button type="button" disabled class="p-2 rounded-lg bg-slate-50 text-slate-300 cursor-not-allowed border border-slate-200" title="You cannot delete your own active account">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                    </button>
+                                @else
+                                    <button
+                                        type="button"
+                                        data-user='@json([
+                                            "id" => $user->id,
+                                            "name" => $user->name,
+                                            "email" => $user->email,
+                                        ])'
+                                        onclick="openDeleteModal(JSON.parse(this.dataset.user))"
+                                        class="p-2 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600 transition-colors"
+                                        title="Delete user account"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                    </button>
+                                @endif
+
                             </div>
                         </td>
 
@@ -243,7 +245,7 @@
 <!-- ========================================== -->
 <div id="createUserModal" data-modal class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm hidden animate-fadeIn">
     <div class="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
-        
+
         <!-- Header -->
         <div class="flex items-center justify-between pb-4 border-b border-slate-200">
             <div class="flex items-center gap-3">
@@ -273,12 +275,13 @@
                 <label for="create_name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                     Full Name <span class="text-amber-500">*</span>
                 </label>
-                <input 
-                    type="text" 
-                    name="name" 
-                    id="create_name" 
-                    required 
-                    placeholder="e.g. Juan Dela Cruz" 
+                <input
+                    type="text"
+                    name="name"
+                    id="create_name"
+                    value="{{ old('name') }}"
+                    required
+                    placeholder="e.g. Juan Dela Cruz"
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
                 />
             </div>
@@ -288,12 +291,13 @@
                 <label for="create_email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                     Email Address <span class="text-amber-500">*</span>
                 </label>
-                <input 
-                    type="email" 
-                    name="email" 
-                    id="create_email" 
-                    required 
-                    placeholder="e.g. juan.delacruz@globaltronics.net" 
+                <input
+                    type="email"
+                    name="email"
+                    id="create_email"
+                    value="{{ old('email') }}"
+                    required
+                    placeholder="e.g. juan.delacruz@globaltronics.net"
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 font-mono-code"
                 />
             </div>
@@ -330,13 +334,13 @@
                     </button>
                 </div>
                 <div class="relative">
-                    <input 
-                        type="text" 
-                        name="password" 
-                        id="create_password" 
-                        required 
-                        minlength="8" 
-                        placeholder="Minimum 8 characters" 
+                    <input
+                        type="text"
+                        name="password"
+                        id="create_password"
+                        required
+                        minlength="8"
+                        placeholder="Minimum 8 characters"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 font-mono-code"
                     />
                 </div>
@@ -350,28 +354,19 @@
                 </label>
                 <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
                     @foreach ($roles as $role)
-                        @php
-                            $colorClasses = match($role->badge_color) {
-                                'purple' => 'text-purple-700 border-purple-200 bg-purple-50',
-                                'amber' => 'text-amber-700 border-amber-200 bg-amber-50',
-                                'emerald' => 'text-emerald-700 border-emerald-200 bg-emerald-50',
-                                'sky' => 'text-sky-700 border-sky-200 bg-sky-50',
-                                'indigo' => 'text-indigo-700 border-indigo-200 bg-indigo-50',
-                                'rose' => 'text-rose-700 border-rose-200 bg-rose-50',
-                                default => 'text-blue-700 border-blue-200 bg-blue-50',
-                            };
-                        @endphp
+                        @php $colorClasses = $badgePalette[$role->badge_color] ?? $defaultBadge; @endphp
                         <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 cursor-pointer transition-colors">
-                            <input 
-                                type="checkbox" 
-                                name="roles[]" 
-                                value="{{ $role->id }}" 
+                            <input
+                                type="checkbox"
+                                name="roles[]"
+                                value="{{ $role->id }}"
+                                @checked(in_array($role->id, old('roles', [])))
                                 class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             />
                             <div class="flex-1 text-xs">
                                 <div class="flex items-center gap-2">
                                     <span class="font-bold text-slate-900">{{ $role->name }}</span>
-                                    <span class="px-1.5 py-0.2 rounded text-[10px] border {{ $colorClasses }} font-semibold">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] border {{ $colorClasses }} font-semibold">
                                         {{ $role->slug }}
                                     </span>
                                 </div>
@@ -403,7 +398,7 @@
 <!-- ========================================== -->
 <div id="editUserModal" data-modal class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm hidden animate-fadeIn">
     <div class="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
-        
+
         <!-- Header -->
         <div class="flex items-center justify-between pb-4 border-b border-slate-200">
             <div class="flex items-center gap-3">
@@ -425,7 +420,7 @@
         </div>
 
         <!-- Form -->
-        <form id="editUserForm" method="POST" action="" class="mt-5 space-y-4">
+        <form id="editUserForm" method="POST" action="" data-action-template="{{ route('admin.users.update', ['user' => '__ID__']) }}" class="mt-5 space-y-4">
             @csrf
             @method('PUT')
 
@@ -434,11 +429,11 @@
                 <label for="edit_name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                     Full Name <span class="text-amber-500">*</span>
                 </label>
-                <input 
-                    type="text" 
-                    name="name" 
-                    id="edit_name" 
-                    required 
+                <input
+                    type="text"
+                    name="name"
+                    id="edit_name"
+                    required
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
                 />
             </div>
@@ -448,11 +443,11 @@
                 <label for="edit_email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                     Email Address <span class="text-amber-500">*</span>
                 </label>
-                <input 
-                    type="email" 
-                    name="email" 
-                    id="edit_email" 
-                    required 
+                <input
+                    type="email"
+                    name="email"
+                    id="edit_email"
+                    required
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 font-mono-code"
                 />
             </div>
@@ -488,12 +483,12 @@
                         Auto Generate
                     </button>
                 </div>
-                <input 
-                    type="text" 
-                    name="password" 
-                    id="edit_password" 
-                    minlength="8" 
-                    placeholder="Enter new password to overwrite" 
+                <input
+                    type="text"
+                    name="password"
+                    id="edit_password"
+                    minlength="8"
+                    placeholder="Enter new password to overwrite"
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 font-mono-code"
                 />
             </div>
@@ -505,29 +500,19 @@
                 </label>
                 <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
                     @foreach ($roles as $role)
-                        @php
-                            $colorClasses = match($role->badge_color) {
-                                'purple' => 'text-purple-700 border-purple-200 bg-purple-50',
-                                'amber' => 'text-amber-700 border-amber-200 bg-amber-50',
-                                'emerald' => 'text-emerald-700 border-emerald-200 bg-emerald-50',
-                                'sky' => 'text-sky-700 border-sky-200 bg-sky-50',
-                                'indigo' => 'text-indigo-700 border-indigo-200 bg-indigo-50',
-                                'rose' => 'text-rose-700 border-rose-200 bg-rose-50',
-                                default => 'text-blue-700 border-blue-200 bg-blue-50',
-                            };
-                        @endphp
+                        @php $colorClasses = $badgePalette[$role->badge_color] ?? $defaultBadge; @endphp
                         <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 cursor-pointer transition-colors">
-                            <input 
-                                type="checkbox" 
-                                name="roles[]" 
-                                value="{{ $role->id }}" 
-                                id="edit_role_{{ $role->id }}" 
-                                class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                            <input
+                                type="checkbox"
+                                name="roles[]"
+                                value="{{ $role->id }}"
+                                id="edit_role_{{ $role->id }}"
+                                class="edit-role-checkbox mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             />
                             <div class="flex-1 text-xs">
                                 <div class="flex items-center gap-2">
                                     <span class="font-bold text-slate-900">{{ $role->name }}</span>
-                                    <span class="px-1.5 py-0.2 rounded text-[10px] border {{ $colorClasses }} font-semibold">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] border {{ $colorClasses }} font-semibold">
                                         {{ $role->slug }}
                                     </span>
                                 </div>
@@ -545,7 +530,7 @@
                 <button type="button" onclick="closeEditModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
                     Cancel
                 </button>
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-amber-500/20 transition-all">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20 transition-all">
                     Save Changes
                 </button>
             </div>
@@ -555,101 +540,126 @@
 </div>
 
 <!-- ========================================== -->
-<!-- MODAL: DELETE USER CONFIRMATION            -->
+<!-- MODAL: DELETE USER ACCOUNT                 -->
 <!-- ========================================== -->
 <div id="deleteUserModal" data-modal class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm hidden animate-fadeIn">
-    <div class="relative w-full max-w-md rounded-3xl bg-white border border-rose-200 shadow-2xl p-6 sm:p-7">
-        
-        <div class="flex items-center gap-3.5 pb-3">
-            <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+    <div class="relative w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-8">
+
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Delete User Account</h3>
+                    <p class="text-xs text-slate-500">This action cannot be undone</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeDeleteModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
-            </div>
-            <div>
-                <h3 class="text-lg font-bold text-slate-900">Delete User Account</h3>
-                <p class="text-xs text-rose-600">Permanent removal of credentials</p>
-            </div>
+            </button>
         </div>
 
-        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
-            Are you sure you want to permanently delete the account for 
-            <strong id="deleteUserName" class="text-slate-900"></strong> 
-            (<span id="deleteUserEmail" class="font-mono-code text-slate-500"></span>)?
-        </p>
-
-        <p class="text-[11px] text-slate-600 mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <strong>Warning:</strong> This action cannot be undone. Associated session tokens and role assignments will be instantly revoked.
-        </p>
-
-        <form id="deleteUserForm" method="POST" action="" class="mt-5 flex items-center justify-end gap-3">
+        <form id="deleteUserForm" method="POST" action="" data-action-template="{{ route('admin.users.destroy', ['user' => '__ID__']) }}" class="mt-5 space-y-4">
             @csrf
             @method('DELETE')
-            <button type="button" onclick="closeDeleteModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
-                Cancel
-            </button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-rose-500/20 transition-all">
-                Confirm & Delete
-            </button>
+
+            <p class="text-sm text-slate-600">
+                Are you sure you want to permanently remove <span id="delete_user_name" class="font-bold text-slate-900"></span>
+                (<span id="delete_user_email" class="font-mono-code text-xs text-slate-500"></span>)?
+            </p>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+                <button type="button" onclick="closeDeleteModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-rose-500/20 transition-all">
+                    Delete Account
+                </button>
+            </div>
         </form>
 
     </div>
 </div>
-@endsection
 
-@push('scripts')
 <script>
     function openCreateModal() {
-        document.getElementById('createUserModal').classList.remove('hidden');
+        document.getElementById('createUserModal')?.classList.remove('hidden');
     }
 
     function closeCreateModal() {
-        document.getElementById('createUserModal').classList.add('hidden');
+        document.getElementById('createUserModal')?.classList.add('hidden');
     }
 
     function openEditModal(user) {
-        document.getElementById('edit_name').value = user.name;
-        document.getElementById('edit_email').value = user.email;
-        document.getElementById('edit_password').value = '';
+        const modal = document.getElementById('editUserModal');
+        const form = document.getElementById('editUserForm');
+        if (!modal || !form || !user) return;
+
+        const template = form.dataset.actionTemplate || '';
+        form.action = template.replace('__ID__', encodeURIComponent(user.id));
+
+        document.getElementById('edit_name').value = user.name ?? '';
+        document.getElementById('edit_email').value = user.email ?? '';
         document.getElementById('edit_department_id').value = user.department_id ?? '';
         document.getElementById('edit_company_id').value = user.company_id ?? '';
-        document.getElementById('editUserForm').action = '/admin/users/' + user.id;
+        document.getElementById('edit_password').value = '';
 
-        // Reset and check assigned role checkboxes
-        document.querySelectorAll('#editUserModal input[name="roles[]"]').forEach(cb => {
-            cb.checked = user.role_ids.includes(parseInt(cb.value));
+        const selectedRoleIds = new Set((user.role_ids ?? []).map(String));
+        form.querySelectorAll('.edit-role-checkbox').forEach((checkbox) => {
+            checkbox.checked = selectedRoleIds.has(String(checkbox.value));
         });
 
-        document.getElementById('editUserModal').classList.remove('hidden');
+        modal.classList.remove('hidden');
     }
 
     function closeEditModal() {
-        document.getElementById('editUserModal').classList.add('hidden');
+        document.getElementById('editUserModal')?.classList.add('hidden');
     }
 
     function openDeleteModal(user) {
-        document.getElementById('deleteUserName').textContent = user.name;
-        document.getElementById('deleteUserEmail').textContent = user.email;
-        document.getElementById('deleteUserForm').action = '/admin/users/' + user.id;
-        document.getElementById('deleteUserModal').classList.remove('hidden');
+        const modal = document.getElementById('deleteUserModal');
+        const form = document.getElementById('deleteUserForm');
+        if (!modal || !form || !user) return;
+
+        const template = form.dataset.actionTemplate || '';
+        form.action = template.replace('__ID__', encodeURIComponent(user.id));
+
+        document.getElementById('delete_user_name').textContent = user.name ?? '';
+        document.getElementById('delete_user_email').textContent = user.email ?? '';
+
+        modal.classList.remove('hidden');
     }
 
     function closeDeleteModal() {
-        document.getElementById('deleteUserModal').classList.add('hidden');
+        document.getElementById('deleteUserModal')?.classList.add('hidden');
     }
 
-    function generatePassword(targetInputId) {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%';
-        let pass = '';
-        for (let i = 0; i < 14; i++) {
-            pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    function generatePassword(inputId) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+        const array = new Uint32Array(14);
+        window.crypto.getRandomValues(array);
+
+        let password = '';
+        for (let i = 0; i < array.length; i++) {
+            password += chars[array[i] % chars.length];
         }
-        document.getElementById(targetInputId).value = pass;
+        input.value = password;
     }
 
-    // Auto open create modal if targeted by hash
-    if (window.location.hash === '#createUser') {
-        openCreateModal();
-    }
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            closeCreateModal();
+            closeEditModal();
+            closeDeleteModal();
+        }
+    });
 </script>
-@endpush
+@endsection
