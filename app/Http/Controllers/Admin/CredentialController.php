@@ -20,8 +20,13 @@ class CredentialController extends Controller
      */
     public function index(Request $request): View
     {
-        $user = Auth::user()->load('roles');
-        $activeTab = $request->query('tab', 'credentials');
+        /** @var User|null $user */
+        $user = Auth::user();
+        if ($user) {
+            $user->loadMissing('roles');
+        }
+
+        $activeTab = $request->query('tab', 'overview');
 
         $search = $request->query('search');
         $roleFilter = $request->query('role');
@@ -65,8 +70,6 @@ class CredentialController extends Controller
             ->take(6)
             ->get();
 
-        $activeTab = $request->query('tab', 'overview');
-
         return view('admin.settings.credentials', [
             'user' => $user,
             'users' => $users,
@@ -88,7 +91,9 @@ class CredentialController extends Controller
      */
     public function updateProfile(Request $request): RedirectResponse
     {
+        /** @var User|null $user */
         $user = Auth::user();
+        abort_unless($user, 401);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -108,7 +113,9 @@ class CredentialController extends Controller
      */
     public function updatePassword(Request $request): RedirectResponse
     {
+        /** @var User|null $user */
         $user = Auth::user();
+        abort_unless($user, 401);
 
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
