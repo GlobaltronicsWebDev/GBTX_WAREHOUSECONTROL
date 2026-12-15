@@ -235,3 +235,4 @@ public function destroy(Request $request, User $user): RedirectResponse
     return redirect()->route('admin.users.index')
         ->with('status', "User '{$userName}' has been deleted successfully.");
 }
+}
