@@ -65,6 +65,24 @@ class StockTransactionControllerTest extends TestCase
             ->assertDontSee('Stock movement notifications');
     }
 
+    public function test_stock_movement_forms_detect_the_item_location_for_inbound_and_outbound_stock(): void
+    {
+        $user = User::factory()->create();
+        $warehouse = WarehouseLocation::factory()->create(['name' => 'Primary Warehouse']);
+        $this->inventoryItem($warehouse, ['sub_location' => 'Rack A']);
+
+        $this->actingAs($user)->get(route('admin.stock-in.create'))
+            ->assertSee('Stock-in destination')
+            ->assertSee('Primary Warehouse')
+            ->assertSee('Rack A')
+            ->assertSee('Warehouse Location');
+        $this->get(route('admin.stock-out.create'))
+            ->assertSee('Stock-out source')
+            ->assertSee('Primary Warehouse')
+            ->assertSee('Rack A')
+            ->assertSee('Warehouse Location');
+    }
+
     public function test_stock_in_saves_multiple_lines_and_increases_all_inventory_balances(): void
     {
         Storage::fake('local');
@@ -73,6 +91,7 @@ class StockTransactionControllerTest extends TestCase
         $panel = $this->inventoryItem($warehouse, [
             'po_sku_number' => 'SKU-PANEL',
             'item_description' => 'LED panel',
+            'sub_location' => 'Rack A',
             'on_hand' => 10,
             'total_on_hand' => 12,
             'available_qty' => 8,
@@ -125,6 +144,8 @@ class StockTransactionControllerTest extends TestCase
             'stock_transaction_id' => $transaction->id,
             'product_sku' => 'SKU-PANEL',
             'product_name' => 'LED panel',
+            'warehouse_location_id' => $warehouse->id,
+            'warehouse_location_name' => $warehouse->name.' / Rack A',
             'quantity' => 5,
             'unit_of_measurement' => 'PCS',
             'stock_before' => 8,
@@ -134,11 +155,13 @@ class StockTransactionControllerTest extends TestCase
             'user_id' => $user->id, 'type' => 'stock_in',
             'message' => '2 products recorded. View the transaction for quantities and stock balances.',
         ]);
-        Storage::disk('local')->assertExists($transaction->attachment_path);
+        $this->assertTrue(Storage::disk('local')->exists($transaction->attachment_path));
         $this->get(route('admin.stock-in.show', $transaction))
             ->assertSee('Source Details')
             ->assertSee('Example Supplier')
             ->assertSee('PO-928')
+            ->assertSee('Destination Location')
+            ->assertSee($warehouse->name.' / Rack A')
             ->assertSee('Download transaction attachment')
             ->assertSee(route('admin.stock-in.attachment', $transaction));
         $this->get(route('admin.inventory.movements', $panel))
@@ -172,6 +195,7 @@ class StockTransactionControllerTest extends TestCase
         $user = User::factory()->create();
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse, [
+            'sub_location' => 'Dispatch Shelf',
             'on_hand' => 12,
             'total_on_hand' => 14,
             'available_qty' => 10,
@@ -198,12 +222,16 @@ class StockTransactionControllerTest extends TestCase
         ]);
         $this->assertDatabaseHas('stock_transaction_lines', [
             'stock_transaction_id' => $transaction->id,
+            'warehouse_location_id' => $warehouse->id,
+            'warehouse_location_name' => $warehouse->name.' / Dispatch Shelf',
             'quantity' => 4,
             'stock_before' => 10,
             'stock_after' => 6,
         ]);
         $this->get(route('admin.stock-out.show', $transaction))
             ->assertSee('Source')
+            ->assertSee('Source Location')
+            ->assertSee($warehouse->name.' / Dispatch Shelf')
             ->assertSee('Standalone');
         $this->get(route('admin.inventory.movements', $item))
             ->assertSee($transaction->reference_number)

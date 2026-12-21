@@ -4,14 +4,18 @@
     $unit = is_scalar($line['unit_of_measurement'] ?? null) ? (string) $line['unit_of_measurement'] : '';
     $item = $itemsById->get($itemId);
     $label = $item
-        ? ($item->po_sku_number ?: 'ID-'.$item->id).' — '.$item->item_description.' ('.$item->warehouseLocation?->name.($item->sub_location ? ' / '.$item->sub_location : '').' · '.min((int) $item->available_qty, (int) $item->on_hand, (int) $item->total_on_hand).' available)'
+        ? ($item->po_sku_number ?: 'ID-'.$item->id).' — '.$item->item_description.' ('.min((int) $item->available_qty, (int) $item->on_hand, (int) $item->total_on_hand).' available)'
         : 'Unavailable product ('.$itemId.')';
+    $location = $item
+        ? ($item->warehouseLocation?->name ?: $item->location ?: 'Unassigned').($item->sub_location ? ' / '.$item->sub_location : '')
+        : '—';
 @endphp
 <tr class="border-b border-[#E5E7EB]">
     <td class="p-2">
         {{ $label }}
         <input type="hidden" name="lines[{{ $index }}][inventory_item_id]" value="{{ $itemId }}" data-line-item>
     </td>
+    <td class="p-2">{{ $location }}</td>
     <td class="p-2">
         {{ $quantity }}
         <input type="hidden" name="lines[{{ $index }}][quantity]" value="{{ $quantity }}">

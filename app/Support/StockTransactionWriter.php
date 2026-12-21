@@ -90,7 +90,7 @@ class StockTransactionWriter
                     }
 
                     $item->forceFill($balances)->saveOrFail();
-                    $warehouseLocationName = $item->warehouseLocation?->name;
+                    $warehouseLocationName = $item->warehouseLocation?->name ?: ($item->location ?: 'Unassigned');
                     if ($item->sub_location !== null && $item->sub_location !== '') {
                         $warehouseLocationName .= ' / '.$item->sub_location;
                     }

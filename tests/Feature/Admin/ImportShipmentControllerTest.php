@@ -132,7 +132,7 @@ class ImportShipmentControllerTest extends TestCase
         ])->assertRedirect();
 
         $document = ImportShipmentDocument::query()->firstOrFail();
-        Storage::disk('local')->assertExists($document->file_path);
+        $this->assertTrue(Storage::disk('local')->exists($document->file_path));
         $this->get(route('admin.import-shipments.documents.download', [$shipment, $document]))
             ->assertDownload('bill.pdf');
     }

@@ -2,13 +2,14 @@
 
 @php
     $transactionLabel = $type === 'in' ? 'Stock In' : 'Stock Out';
+    $locationLabel = $type === 'in' ? 'Stock-in destination' : 'Stock-out source';
     $lines = is_array($lines) ? array_values(array_filter($lines, 'is_array')) : [];
     $itemsById = $inventoryItems->keyBy('id');
     $stockProducts = $inventoryItems->map(fn ($item) => [
         'id' => $item->id,
         'sku' => $item->po_sku_number ?: 'ID-'.$item->id,
         'name' => $item->item_description,
-        'location' => $item->warehouseLocation?->name.($item->sub_location ? ' / '.$item->sub_location : ''),
+        'location' => ($item->warehouseLocation?->name ?: $item->location ?: 'Unassigned').($item->sub_location ? ' / '.$item->sub_location : ''),
         'unit' => $item->unit_of_measurement,
         'available' => min((int) $item->available_qty, (int) $item->on_hand, (int) $item->total_on_hand),
     ]);
@@ -101,6 +102,7 @@
                             <option value="">Select product</option>
                         </select>
                         <p id="stock-product-available" aria-live="polite" class="mt-1 text-[10px] text-slate-500">Select an item to see its current available quantity.</p>
+                        <p id="stock-product-location" data-location-label="{{ $locationLabel }}" aria-live="polite" class="mt-1 text-[10px] text-slate-500">{{ $locationLabel }}: select an item to detect its location.</p>
                     </div>
                     <div>
                         <label for="stock-product-quantity" class="mb-1 block text-[10px] font-medium text-slate-700">Quantity</label>
@@ -116,7 +118,7 @@
                 <noscript><p class="text-[11px] text-red-600">JavaScript is required to add or remove products.</p></noscript>
                 <div class="overflow-x-auto">
                     <table id="stock-lines-table" class="w-full text-left text-[11px]" @if (! count($lines)) hidden @endif>
-                        <thead><tr class="border-b border-[#E5E7EB]"><th class="p-2">Product</th><th class="p-2">Quantity</th><th class="p-2">Unit</th><th class="p-2"><span class="sr-only">Action</span></th></tr></thead>
+                        <thead><tr class="border-b border-[#E5E7EB]"><th class="p-2">Product</th><th class="p-2">Warehouse Location</th><th class="p-2">Quantity</th><th class="p-2">Unit</th><th class="p-2"><span class="sr-only">Action</span></th></tr></thead>
                         <tbody id="stock-lines" data-next-index="{{ count($lines) }}">
                             @foreach ($lines as $index => $line)
                                 @include('admin.stock-transactions._line', ['index' => $index, 'line' => $line])
@@ -162,8 +164,10 @@
         const productQuantity = document.getElementById('stock-product-quantity');
         const productUnit = document.getElementById('stock-product-unit');
         const productAvailable = document.getElementById('stock-product-available');
+        const productLocation = document.getElementById('stock-product-location');
         const productError = document.getElementById('stock-product-error');
         const productResults = document.getElementById('stock-product-results');
+        const locationLabel = productLocation.dataset.locationLabel;
         let nextStockLineIndex = Number(stockLines.dataset.nextIndex);
 
         function updateStockVisibility() {
@@ -178,6 +182,9 @@
             productAvailable.textContent = product
                 ? `Available quantity: ${product.available}`
                 : 'Select an item to see its current available quantity.';
+            productLocation.textContent = product
+                ? `${locationLabel}: ${product.location}`
+                : `${locationLabel}: select an item to detect its location.`;
         }
 
         function renderStockProducts() {
@@ -185,7 +192,7 @@
             const matches = stockProducts.filter(product => product.search.includes(term));
             productSelect.replaceChildren(new Option('Select product', ''));
             for (const product of matches.slice(0, 50)) {
-                productSelect.add(new Option(`${product.sku} — ${product.name} (${product.location} · ${product.available} available)`, String(product.id)));
+                productSelect.add(new Option(`${product.sku} — ${product.name} (${product.available} available)`, String(product.id)));
             }
             productResults.textContent = matches.length > 50
                 ? `Showing 50 of ${matches.length} products. Type to narrow the results.`
@@ -223,12 +230,17 @@
             const label = productSelect.selectedOptions[0].textContent;
             for (const [name, value, text] of [
                 ['inventory_item_id', productSelect.value, label],
+                ['location', '', product.location],
                 ['quantity', productQuantity.value, productQuantity.value],
                 ['unit_of_measurement', product.unit, product.unit],
             ]) {
                 const cell = document.createElement('td');
                 cell.className = 'p-2';
                 cell.textContent = text;
+                if (name === 'location') {
+                    row.appendChild(cell);
+                    continue;
+                }
                 const input = document.createElement('input');
                 input.type = 'hidden';
                 input.name = `lines[${index}][${name}]`;

@@ -99,7 +99,7 @@
                         <tr>
                             <th class="px-4 py-2">Product ID / SKU</th>
                             <th class="px-4 py-2">Product Name</th>
-                            <th class="px-4 py-2">Warehouse Location</th>
+                            <th class="px-4 py-2">{{ $type === 'in' ? 'Destination Location' : 'Source Location' }}</th>
                             <th class="px-4 py-2 text-right">Quantity</th>
                             <th class="px-4 py-2 text-right">Available Before</th>
                             <th class="px-4 py-2 text-right">Available After</th>
