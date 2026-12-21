@@ -17,16 +17,22 @@ class ProfileDirectorySeeder extends Seeder
         $departments = [
             'Executive',
             'Admin',
+            'IT',
+            'Logistics and Warehouse',
             'Sales',
             'TSD',
             'DBE',
             'Accounting',
+            'Accounting and Financing',
             'Audit',
             'HRAD',
             'Purchasing',
             'Warehouse',
             'MIS',
             'VISMIN',
+            'Technical',
+            'Marketing',
+            'Procurement',
         ];
 
         foreach ($departments as $name) {

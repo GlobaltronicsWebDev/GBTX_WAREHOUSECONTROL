@@ -77,16 +77,22 @@ class ProfileControllerTest extends TestCase
         foreach ([
             'Executive',
             'Admin',
+            'IT',
+            'Logistics and Warehouse',
             'Sales',
             'TSD',
             'DBE',
             'Accounting',
+            'Accounting and Financing',
             'Audit',
             'HRAD',
             'Purchasing',
             'Warehouse',
             'MIS',
             'VISMIN',
+            'Technical',
+            'Marketing',
+            'Procurement',
             'DB International Sales & Services, Inc.',
             'General',
             'GGC Foundation',
@@ -101,7 +107,7 @@ class ProfileControllerTest extends TestCase
             $response->assertSeeText($option);
         }
 
-        $this->assertDatabaseCount('departments', 12);
+        $this->assertDatabaseCount('departments', 18);
         $this->assertDatabaseCount('companies', 10);
     }
 
@@ -146,8 +152,8 @@ class ProfileControllerTest extends TestCase
 
         $photoPath = $user->fresh()->profile_photo_path;
         $this->assertNotSame('profile-photos/old.png', $photoPath);
-        Storage::disk('public')->assertExists($photoPath);
-        Storage::disk('public')->assertMissing('profile-photos/old.png');
+        $this->assertTrue(Storage::disk('public')->exists($photoPath));
+        $this->assertFalse(Storage::disk('public')->exists('profile-photos/old.png'));
     }
 
     public function test_invalid_profile_photo_keeps_account_information_unchanged(): void
