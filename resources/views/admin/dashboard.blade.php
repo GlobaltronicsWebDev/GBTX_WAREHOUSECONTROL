@@ -9,10 +9,10 @@
         $greeting = now()->hour < 12 ? 'Good Day' : 'Good Afternoon';
         $canReviewSrf = $user->canManageSrf();
         $canApproveSrf = $user->canApproveSrf();
-        $pendingApprovalCount = $user->canViewWarehouseOperations() || $user->isItAdmin()
+        $pendingApprovalCount = $user->canViewWarehouseOperations() || $user->canApproveSrf()
             ? $srfPendingCount
             : $userSrfPendingCount;
-        $visibleSrfCount = $user->canViewWarehouseOperations() || $user->isItAdmin()
+        $visibleSrfCount = $user->canViewWarehouseOperations() || $user->canApproveSrf()
             ? $srfTotalCount
             : $userSrfCount;
         $recentSrfStatusCounts = [
@@ -91,13 +91,13 @@
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="M4 19V5m0 14h17"/><path stroke-linejoin="round" d="m7 15 4-4 3 2 6-7"/></svg>
                     <span>Reports</span>
                 </a>
-                @if ($user->canAccessAdminCredentials())
+                @if ($user->canManageSettings())
                     <a href="{{ route('admin.settings.companies') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="m19.4 15 .1.1 1 1.7-1.6 2.8-2-.5a8 8 0 0 1-1.5.9l-.4 2h-3.2l-.4-2a8 8 0 0 1-1.5-.9l-2 .5-1.6-2.8 1-1.7a8 8 0 0 1 0-1.8l-1-1.7 1.6-2.8 2 .5a8 8 0 0 1 1.5-.9l.4-2h3.2l.4 2a8 8 0 0 1 1.5.9l2-.5 1.6 2.8-1 1.7a8 8 0 0 1 0 1.8Z"/></svg>
                         <span>Settings</span>
                     </a>
                 @else
-                    <button type="button" disabled title="Settings are restricted to IT administrators" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
+                    <button type="button" disabled title="Settings are restricted to IT administrators and executives" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M19.4 15 21 17.8l-1.6 2.8-2-.5a8 8 0 0 1-1.5.9l-.4 2h-3.2l-.4-2a8 8 0 0 1-1.5-.9l-2 .5-1.6-2.8L5.4 15a8 8 0 0 1 0-1.8l-1-1.7L6 8.7l2 .5a8 8 0 0 1 1.5-.9l.4-2h3.2l.4 2a8 8 0 0 1 1.5.9l2-.5 1.6 2.8-1 1.7a8 8 0 0 1 0 1.8Z"/></svg>
                         <span>Settings</span>
                     </button>

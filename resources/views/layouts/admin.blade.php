@@ -205,8 +205,8 @@
                         </span>
                     </div>
 
-                    <!-- Admin Credentials (Users, Roles & Clearance) Icon-Only Button - Restricted to IT Admin -->
-                    @if (Auth::user()->canAccessAdminCredentials())
+                    <!-- Admin Credentials (Users, Roles & Clearance) -->
+                    @if (Auth::user()->canManageSettings())
                         <a href="{{ route('admin.settings.credentials') }}" 
                            class="p-2.5 rounded-xl border {{ request()->routeIs('admin.settings.*') || request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*') ? 'bg-blue-50 border-blue-300 text-blue-600 shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:bg-slate-50' }} transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500" 
                            title="Admin Credentials (User Accounts, Roles & Security)" 
@@ -265,7 +265,7 @@
                         <a href="{{ route('admin.srf.approved') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold {{ request()->routeIs('admin.srf.approved') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-600 hover:bg-slate-50' }}">
                             <span class="sidebar-text">Approved SRFs</span>
                         </a>
-                        @if (Auth::user()->canAccessAdminCredentials())
+                        @if (Auth::user()->canManageSettings())
                             <a href="{{ route('admin.settings.credentials') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
                                 <span class="sidebar-text">Manage accounts &amp; roles</span>
                             </a>

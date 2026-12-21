@@ -114,8 +114,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         ->middleware('password.confirm')
         ->name('settings.security.password');
 
-    // Credentials & Access Control (Restricted to IT Administrators)
-    Route::middleware('credentials.manage')->group(function () {
+    // Credentials & Access Control (Restricted to IT Administrators and Executives)
+    Route::middleware('settings.manage')->group(function () {
         Route::get('/settings/companies', [CompanyController::class, 'index'])->name('settings.companies');
         Route::post('/settings/companies', [CompanyController::class, 'store'])->name('settings.companies.store');
         Route::put('/settings/companies/{company}', [CompanyController::class, 'update'])->name('settings.companies.update');
@@ -150,14 +150,16 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::put('/settings/credentials/profile', [CredentialController::class, 'updateProfile'])->name('settings.credentials.profile');
         Route::put('/settings/credentials/password', [CredentialController::class, 'updatePassword'])->name('settings.credentials.password');
 
-        Route::get('/testroute', function () {
-            return view('mail.test');
-        })->name('test-email');
+        Route::middleware('credentials.manage')->group(function () {
+            Route::get('/testroute', function () {
+                return view('mail.test');
+            })->name('test-email');
 
-        Route::post('/testroute', function () {
-            Mail::to('mark.estoesta@globaltronics.net')->send(new MyTestEmail('there'));
+            Route::post('/testroute', function () {
+                Mail::to('mark.estoesta@globaltronics.net')->send(new MyTestEmail('there'));
 
-            return redirect()->route('admin.test-email')->with('status', 'Test email accepted for delivery.');
-        })->middleware('throttle:6,1')->name('test-email.send');
+                return redirect()->route('admin.test-email')->with('status', 'Test email accepted for delivery.');
+            })->middleware('throttle:6,1')->name('test-email.send');
+        });
     });
 });

@@ -1485,6 +1485,43 @@ class AdminDashboardTest extends TestCase
         $this->assertSame($admin->name, $srf->verified_by_name);
     }
 
+    public function test_executive_can_finally_approve_an_srf(): void
+    {
+        $executive = User::factory()->create();
+        $executive->roles()->attach(Role::where('slug', 'executive')->firstOrFail());
+        $srf = new SrfRequisition([
+            'srf_number' => '2026 - 1304',
+            'sso_number' => 'SSO-2026-1304',
+            'project_name' => 'Executive approval project',
+            'item_model' => 'EXECUTIVE-APPROVAL-ITEM',
+            'quantity' => 1,
+            'stock_status' => 'not_tracked',
+            'status' => 'pending',
+            'prepared_by' => 'Ariel Moro',
+            'user_id' => User::factory()->create()->id,
+        ]);
+        if (Schema::hasColumn('srf_requisitions', 'inventory_item_id')) {
+            $srf->inventory_item_id = InventoryItem::factory()->create()->id;
+        }
+        $srf->saveOrFail();
+
+        $this->actingAs($executive)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee(route('admin.operations.installation.srf.verify', $srf));
+
+        $this->post(route('admin.operations.installation.srf.verify', $srf), [
+            'decision' => 'approved',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertDatabaseHas('srf_requisitions', [
+            'id' => $srf->id,
+            'status' => 'approved',
+            'verified_by_user_id' => $executive->id,
+            'verified_by_name' => $executive->name,
+        ]);
+    }
+
     public function test_dashboard_shows_srf_approval_actions_only_to_authorized_users(): void
     {
         $srf = SrfRequisition::create([

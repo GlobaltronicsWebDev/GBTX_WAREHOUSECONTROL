@@ -112,6 +112,8 @@ class PaymentRequestController extends Controller
 
     public function decide(Request $request, PaymentRequest $paymentRequest, ProcurementWriter $writer): RedirectResponse
     {
+        abort_unless($request->user()?->canApproveProcurement(), 403);
+
         $decision = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected'])],
         ])['decision'];

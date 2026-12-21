@@ -55,7 +55,7 @@
             @if ($document->isDraft())
                 <a href="{{ route('admin.procurement.payment-requests.edit', $document) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
                 <form method="POST" action="{{ route('admin.procurement.payment-requests.submit', $document) }}">@csrf<button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit</button></form>
-            @elseif ($document->status === 'submitted')
+            @elseif ($document->status === 'submitted' && auth()->user()?->canApproveProcurement())
                 <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="approved"><button class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Approve</button></form>
                 <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="rejected"><button class="rounded-sm bg-rose-600 px-3 py-2 text-[12px] font-medium text-white">Reject</button></form>
             @elseif ($document->status === 'approved')

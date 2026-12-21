@@ -278,7 +278,7 @@
                         <button type="button" disabled title="API settings are not connected" class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">API</button>
                     </div>
 
-                    @if (Auth::user()->canAccessAdminCredentials())
+                    @if (Auth::user()->canManageSettings())
                         <p class="px-2 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Catalog</p>
                         <div class="space-y-0.5">
                             <button type="button" disabled class="flex h-8 w-full cursor-not-allowed items-center gap-2 rounded-sm px-2 text-left text-slate-400">Brand</button>
@@ -498,7 +498,7 @@
                                     <span>Profile</span>
                                 </button>
                             @endif
-                            @if (Auth::user()->canAccessAdminCredentials())
+                            @if (Auth::user()->canManageSettings())
                                 <a href="{{ route('admin.settings.companies') }}" class="flex h-9 items-center gap-2.5 px-3 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">
                                     <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                         <circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="m19.4 15 .1.1 1 1.7-1.6 2.8-2-.5a8 8 0 0 1-1.5.9l-.4 2h-3.2l-.4-2a8 8 0 0 1-1.5-.9l-2 .5-1.6-2.8 1-1.7a8 8 0 0 1 0-1.8l-1-1.7L7 5.9l2 .5a8 8 0 0 1 1.5-.9l.4-2h3.2l.4 2a8 8 0 0 1 1.5.9l2-.5 1.6 2.8-1 1.7a8 8 0 0 1 0 1.8Z"/>

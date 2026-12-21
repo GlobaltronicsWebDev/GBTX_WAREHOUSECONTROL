@@ -5,7 +5,9 @@ namespace Tests\Feature\Admin;
 use App\Models\PaymentRequest;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
+use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -74,6 +76,54 @@ class PaymentRequestControllerTest extends TestCase
             ->assertSee('Example Supplier')
             ->assertSee('predates item-level allocations')
             ->assertSee('Submit');
+    }
+
+    public function test_only_executives_and_it_admins_can_decide_payment_requests(): void
+    {
+        $order = $this->payableOrder();
+        $requester = User::factory()->create();
+        $payment = new PaymentRequest([
+            'purchase_order_id' => $order->id,
+            'amount' => 50,
+            'payee' => 'Example Supplier',
+            'purpose' => 'Approval authorization test',
+        ]);
+        $payment->number = 'PAY-TEST-001';
+        $payment->status = 'submitted';
+        $payment->requested_by = $requester->id;
+        $payment->saveOrFail();
+
+        $requestUrl = route('admin.procurement.payment-requests.decide', $payment);
+        $unauthorized = User::factory()->create();
+
+        $this->actingAs($unauthorized)
+            ->post(route('admin.procurement.payment-requests.decide', $payment), ['decision' => 'approved'])
+            ->assertForbidden();
+        $this->get(route('admin.procurement.payment-requests.show', $payment))
+            ->assertDontSee($requestUrl, false);
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id' => $payment->id,
+            'status' => 'submitted',
+        ]);
+
+        $this->seed(RoleSeeder::class);
+        $executive = User::factory()->create();
+        $executive->roles()->attach(Role::where('slug', 'executive')->firstOrFail());
+
+        $this->actingAs($executive)
+            ->get(route('admin.procurement.payment-requests.show', $payment))
+            ->assertSee($requestUrl, false);
+
+        $this->actingAs($executive)
+            ->post(route('admin.procurement.payment-requests.decide', $payment), ['decision' => 'approved'])
+            ->assertRedirect(route('admin.procurement.payment-requests.show', $payment));
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id' => $payment->id,
+            'status' => 'approved',
+            'decided_by' => $executive->id,
+        ]);
     }
 
     public function test_payment_request_form_displays_purchase_order_items_for_allocation(): void

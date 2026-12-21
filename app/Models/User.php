@@ -103,13 +103,22 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasRole('it-admin');
     }
 
+    public function isExecutive(): bool
+    {
+        return $this->hasRole('executive');
+    }
+
     /**
-     * Determine if the user has access to Admin Credentials.
-     * Only IT Administrators have access; all other roles are restricted.
+     * Determine whether the user has IT Administrator-only credential access.
      */
     public function canAccessAdminCredentials(): bool
     {
         return $this->isItAdmin();
+    }
+
+    public function canManageSettings(): bool
+    {
+        return $this->isItAdmin() || $this->isExecutive();
     }
 
     /**
@@ -156,7 +165,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function canApproveSrf(): bool
     {
-        return $this->isItAdmin() || $this->isWarehouseAdmin();
+        return $this->isItAdmin() || $this->isWarehouseAdmin() || $this->isExecutive();
+    }
+
+    public function canApproveProcurement(): bool
+    {
+        return $this->isItAdmin() || $this->isExecutive();
     }
 
     /**

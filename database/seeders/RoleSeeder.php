@@ -21,6 +21,13 @@ class RoleSeeder extends Seeder
                 'is_system' => true,
             ],
             [
+                'name' => 'Executive',
+                'slug' => 'executive',
+                'description' => 'Executive settings access and final approval authority for SRFs and procurement requests.',
+                'badge_color' => 'indigo',
+                'is_system' => true,
+            ],
+            [
                 'name' => 'Warehouse Admin',
                 'slug' => 'warehouse-admin',
                 'description' => 'Oversees warehouse operations and stock requisition approvals.',
