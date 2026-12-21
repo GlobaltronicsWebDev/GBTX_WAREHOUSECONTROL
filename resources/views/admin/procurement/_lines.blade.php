@@ -53,6 +53,23 @@
                 @endforeach
             </tbody>
         </table>
+        <template id="procurement-line-template">
+            <tr data-procurement-line data-line-index="__INDEX__">
+                <td class="p-2"><input name="lines[__INDEX__][description]" required maxlength="255" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5"></td>
+                <td class="p-2">
+                    <select name="lines[__INDEX__][inventory_item_id]" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5">
+                        <option value="">None</option>
+                        @foreach ($inventoryItems as $item)
+                            <option value="{{ $item->id }}">{{ $item->po_sku_number ?: 'ID-'.$item->id }} — {{ $item->item_description }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td class="p-2"><input type="number" min="1" name="lines[__INDEX__][quantity]" value="1" required class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5"></td>
+                <td class="p-2"><input name="lines[__INDEX__][uom]" value="PCS" maxlength="50" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5"></td>
+                <td class="p-2"><input type="number" min="0" step="0.01" name="lines[__INDEX__][{{ $costField }}]" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5"></td>
+                <td class="p-2 text-right"><button type="button" class="text-[11px] text-red-600" data-remove-line>Remove</button></td>
+            </tr>
+        </template>
         <div id="procurement-lines-empty" class="{{ $initialLineCount > 0 ? 'hidden ' : '' }}border-t border-[#E5E7EB] px-3 py-5 text-center text-[11px] text-slate-400">
             No products added yet. Search for a product and select “Add Product”.
         </div>
@@ -65,63 +82,27 @@
         (() => {
             const lineBody = document.getElementById('procurement-lines');
             const picker = document.getElementById('procurement-picker');
-            const costField = @json($costField);
-            const itemOptions = {{ Illuminate\Support\Js::from($inventoryItems->map(fn ($item): array => ['id' => $item->id, 'name' => ($item->po_sku_number ?: 'ID-'.$item->id).' — '.$item->item_description])->values()) }};
+            const lineTemplate = document.getElementById('procurement-line-template');
             let nextLineIndex = Array.from(lineBody.querySelectorAll('[data-procurement-line]'))
                 .reduce((maximum, line) => Math.max(maximum, Number(line.dataset.lineIndex) || 0), -1) + 1;
 
-            const createInput = (name, value, type = 'text', attributes = {}) => {
-                const input = document.createElement('input');
-                input.name = name;
-                input.value = value;
-                input.type = type;
-                input.className = 'w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5';
-                Object.entries(attributes).forEach(([key, attributeValue]) => input.setAttribute(key, attributeValue));
-                return input;
-            };
-
             const createLine = (index, product = null, quantity = 1) => {
-                const row = document.createElement('tr');
-                row.dataset.procurementLine = '';
+                const row = lineTemplate.content.firstElementChild.cloneNode(true);
                 row.dataset.lineIndex = String(index);
+                row.querySelectorAll('[name]').forEach((input) => {
+                    input.name = input.name.replace(/__INDEX__/g, String(index));
+                });
 
-                const descriptionCell = row.insertCell();
-                descriptionCell.className = 'p-2';
-                descriptionCell.appendChild(createInput(`lines[${index}][description]`, product?.name || '', 'text', { required: '', maxlength: '255' }));
-
-                const itemCell = row.insertCell();
-                itemCell.className = 'p-2';
-                const itemSelect = document.createElement('select');
-                itemSelect.name = `lines[${index}][inventory_item_id]`;
-                itemSelect.className = 'w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5';
-                itemSelect.add(new Option('None', ''));
-                itemOptions.forEach((item) => itemSelect.add(new Option(item.name, String(item.id))));
+                const description = row.querySelector('input[name$="[description]"]');
+                const itemSelect = row.querySelector('select[name$="[inventory_item_id]"]');
+                const quantityInput = row.querySelector('input[name$="[quantity]"]');
+                const unitInput = row.querySelector('input[name$="[uom]"]');
                 if (product) {
+                    description.value = product.name;
                     itemSelect.value = String(product.id);
-                    row.dataset.inventoryId = String(product.id);
+                    quantityInput.value = String(quantity);
+                    unitInput.value = product.unit || 'PCS';
                 }
-                itemCell.appendChild(itemSelect);
-
-                const quantityCell = row.insertCell();
-                quantityCell.className = 'p-2';
-                quantityCell.appendChild(createInput(`lines[${index}][quantity]`, String(quantity), 'number', { min: '1', required: '' }));
-
-                const unitCell = row.insertCell();
-                unitCell.className = 'p-2';
-                unitCell.appendChild(createInput(`lines[${index}][uom]`, product?.unit || 'PCS', 'text', { maxlength: '50' }));
-
-                const costCell = row.insertCell();
-                costCell.className = 'p-2';
-                costCell.appendChild(createInput(`lines[${index}][${costField}]`, '', 'number', { min: '0', step: '0.01' }));
-
-                const actionCell = row.insertCell();
-                actionCell.className = 'p-2 text-right';
-                const removeButton = document.createElement('button');
-                removeButton.type = 'button';
-                removeButton.className = 'text-[11px] text-red-600';
-                removeButton.dataset.removeLine = '';
-                removeButton.textContent = 'Remove';
-                actionCell.appendChild(removeButton);
 
                 return row;
             };
