@@ -15,6 +15,7 @@
                 <a href="{{ route('admin.srf.pdf', urlencode($srfNumber)) }}" target="_blank" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] text-slate-700">Open form</a>
                 @if (in_array($first->status, ['approved', 'completed', 'verified'], true))
                     <a href="{{ route('admin.procurement.purchase-requests.create', ['srf' => $srfNumber]) }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Create purchase request</a>
+                    <a href="{{ route('admin.procurement.purchase-orders.create', ['srf_number' => $srfNumber]) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] font-medium text-slate-700">Create purchase order</a>
                 @endif
             </div>
         </div>

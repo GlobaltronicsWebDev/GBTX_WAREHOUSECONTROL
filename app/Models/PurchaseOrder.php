@@ -10,6 +10,7 @@ class PurchaseOrder extends Model
 {
     protected $fillable = [
         'purchase_request_id',
+        'srf_number',
         'business_partner_id',
         'supplier_name',
         'order_date',
