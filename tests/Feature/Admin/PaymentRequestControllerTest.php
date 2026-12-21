@@ -6,7 +6,9 @@ use App\Models\PaymentRequest;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PaymentRequestControllerTest extends TestCase
@@ -25,6 +27,22 @@ class PaymentRequestControllerTest extends TestCase
         $this->get(route('admin.procurement.payment-requests.create'))
             ->assertSee('New Payment Request')
             ->assertSee('There are no payable purchase orders yet.');
+    }
+
+    public function test_payment_allocation_migration_recovers_an_existing_table_without_its_unique_index(): void
+    {
+        Schema::table('payment_request_lines', function (Blueprint $table): void {
+            $table->dropUnique('pr_lines_payment_po_line_unique');
+        });
+
+        $migration = require base_path('database/migrations/2026_12_21_032557_create_payment_request_lines_table.php');
+        $migration->up();
+
+        $this->assertTrue(Schema::hasIndex(
+            'payment_request_lines',
+            ['payment_request_id', 'purchase_order_line_id'],
+            'unique',
+        ));
     }
 
     public function test_payment_request_show_renders_its_order_and_actions(): void
