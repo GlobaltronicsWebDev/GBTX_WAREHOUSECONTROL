@@ -126,6 +126,11 @@
                 return row;
             };
 
+            const blankLines = () => Array.from(lineBody.querySelectorAll('[data-procurement-line]')).filter((line) => {
+                return line.querySelector('input[name$="[description]"]').value.trim() === ''
+                    && line.querySelector('select[name$="[inventory_item_id]"]').value === '';
+            });
+
             const updateLineState = () => {
                 const productCount = Array.from(lineBody.querySelectorAll('[data-procurement-line]'))
                     .filter((line) => line.querySelector('input[name$="[description]"]').value.trim() !== '')
@@ -135,6 +140,12 @@
             };
 
             document.getElementById('add-procurement-line').addEventListener('click', () => {
+                const blankLine = blankLines()[0];
+                if (blankLine) {
+                    blankLine.querySelector('input[name$="[description]"]').focus();
+                    return;
+                }
+
                 lineBody.appendChild(createLine(nextLineIndex++));
                 updateLineState();
             });
@@ -157,18 +168,17 @@
                     return;
                 }
 
-                const blankLine = Array.from(lineBody.querySelectorAll('[data-procurement-line]')).find((line) => {
-                    return line.querySelector('input[name$="[description]"]').value.trim() === ''
-                        && line.querySelector('select[name$="[inventory_item_id]"]').value === '';
-                });
+                const [blankLine, ...extraBlankLines] = blankLines();
                 const newLine = createLine(nextLineIndex++, event.detail.product, event.detail.quantity);
                 if (blankLine) {
                     blankLine.replaceWith(newLine);
                 } else {
                     lineBody.appendChild(newLine);
                 }
+                extraBlankLines.forEach((line) => line.remove());
                 updateLineState();
             });
+            blankLines().slice(1).forEach((line) => line.remove());
             updateLineState();
         })();
     </script>

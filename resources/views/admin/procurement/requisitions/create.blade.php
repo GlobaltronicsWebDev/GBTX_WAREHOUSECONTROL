@@ -164,6 +164,11 @@
                 return row;
             };
 
+            const blankLines = () => Array.from(body.querySelectorAll('[data-requisition-line]')).filter((line) => {
+                return line.querySelector('input[name$="[item_model]"]').value.trim() === ''
+                    && line.querySelector('input[name$="[item_description]"]').value.trim() === '';
+            });
+
             const updateLineState = () => {
                 const count = Array.from(body.querySelectorAll('[data-requisition-line]'))
                     .filter((line) => line.querySelector('input[name$="[item_model]"]').value.trim() !== '')
@@ -173,6 +178,12 @@
             };
 
             document.getElementById('add-requisition-line').addEventListener('click', () => {
+                const blankLine = blankLines()[0];
+                if (blankLine) {
+                    blankLine.querySelector('input[name$="[item_model]"]').focus();
+                    return;
+                }
+
                 body.appendChild(createLine(nextLineIndex++));
                 updateLineState();
             });
@@ -194,18 +205,17 @@
                     return;
                 }
 
-                const blankLine = Array.from(body.querySelectorAll('[data-requisition-line]')).find((line) => {
-                    return line.querySelector('input[name$="[item_model]"]').value.trim() === ''
-                        && line.querySelector('input[name$="[item_description]"]').value.trim() === '';
-                });
+                const [blankLine, ...extraBlankLines] = blankLines();
                 const newLine = createLine(nextLineIndex++, event.detail.product, event.detail.quantity);
                 if (blankLine) {
                     blankLine.replaceWith(newLine);
                 } else {
                     body.appendChild(newLine);
                 }
+                extraBlankLines.forEach((line) => line.remove());
                 updateLineState();
             });
+            blankLines().slice(1).forEach((line) => line.remove());
             updateLineState();
         })();
     </script>
