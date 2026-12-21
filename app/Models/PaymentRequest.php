@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PaymentRequest extends Model
 {
@@ -29,6 +30,11 @@ class PaymentRequest extends Model
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(PaymentRequestLine::class)->orderBy('id');
     }
 
     public function requester(): BelongsTo

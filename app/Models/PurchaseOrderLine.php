@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseOrderLine extends Model
 {
@@ -31,5 +32,10 @@ class PurchaseOrderLine extends Model
     public function inventoryItem(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class);
+    }
+
+    public function paymentRequestLines(): HasMany
+    {
+        return $this->hasMany(PaymentRequestLine::class);
     }
 }

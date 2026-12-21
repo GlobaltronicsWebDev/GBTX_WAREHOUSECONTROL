@@ -14,6 +14,17 @@
                 <ul class="list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
             </div>
         @endif
+        @php
+            $initialLineCount = collect($lines)->filter(fn ($line): bool => trim((string) (($line['item_model'] ?? '').($line['item_description'] ?? ''))) !== '')->count();
+            $pickerProducts = $inventoryItems->map(fn ($item): array => [
+                'id' => $item->id,
+                'sku' => $item->po_sku_number ?: 'ID-'.$item->id,
+                'name' => $item->item_description,
+                'manufacturer' => $item->manufacturer ?: '',
+                'model' => $item->model_pixel_pitch ?: '',
+                'unit' => $item->unit_of_measurement ?: 'PCS',
+            ])->values();
+        @endphp
         <form method="POST" action="{{ route('admin.operations.installation.srf') }}" class="space-y-5 border border-[#E5E7EB] bg-white p-4 sm:p-5">
             @csrf
             <input type="hidden" name="return_to" value="procurement">
@@ -51,32 +62,45 @@
                 <label for="notes" class="mb-1 block text-[11px] font-medium text-slate-700">Notes</label>
                 <textarea id="notes" name="notes" rows="2" maxlength="500" class="w-full rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">{{ old('notes') }}</textarea>
             </div>
-            <div class="overflow-x-auto border border-[#E5E7EB]">
-                <table class="w-full min-w-160 text-left text-[12px]">
-                    <thead class="bg-[#F8F9FA] text-[11px] text-slate-500">
-                        <tr>
-                            <th class="px-2 py-2">Model</th>
-                            <th class="px-2 py-2">Description</th>
-                            <th class="w-24 px-2 py-2">Qty</th>
-                            <th class="w-24 px-2 py-2">UOM</th>
-                            <th class="w-16 px-2 py-2"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="requisition-lines">
-                        @foreach ($lines as $index => $line)
+            <section class="space-y-3" aria-labelledby="requisition-lines-heading">
+                <div class="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                    <div>
+                        <h2 id="requisition-lines-heading" class="text-[13px] font-semibold">Requested products</h2>
+                        <p class="mt-1 text-[10px] text-slate-500">Search the inventory catalog or add a custom line below.</p>
+                    </div>
+                    <span id="requisition-product-count" class="text-[10px] text-slate-500">{{ $initialLineCount }} {{ $initialLineCount === 1 ? 'product' : 'products' }} added</span>
+                </div>
+                @include('admin.procurement._inventory-picker', ['pickerId' => 'requisition-picker', 'pickerProducts' => $pickerProducts])
+                <div class="overflow-x-auto border border-[#E5E7EB]">
+                    <table class="w-full min-w-160 text-left text-[12px]">
+                        <thead class="bg-[#F8F9FA] text-[11px] text-slate-500">
                             <tr>
-                                <td class="p-2"><input name="items[{{ $index }}][item_model]" value="{{ $line['item_model'] ?? '' }}" required maxlength="255" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                                <td class="p-2"><input name="items[{{ $index }}][item_description]" value="{{ $line['item_description'] ?? '' }}" maxlength="1000" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                                <td class="p-2"><input type="number" min="1" name="items[{{ $index }}][quantity]" value="{{ $line['quantity'] ?? 1 }}" required class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                                <td class="p-2"><input name="items[{{ $index }}][uom]" value="{{ $line['uom'] ?? 'PCS' }}" maxlength="50" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                                <td class="p-2 text-right"><button type="button" class="text-[11px] text-red-600" data-remove-line>Remove</button></td>
+                                <th class="px-2 py-2">Model</th>
+                                <th class="px-2 py-2">Description</th>
+                                <th class="w-24 px-2 py-2">Qty</th>
+                                <th class="w-24 px-2 py-2">UOM</th>
+                                <th class="w-16 px-2 py-2"></th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="flex items-center justify-between">
-                <button type="button" id="add-requisition-line" class="text-[12px] font-medium text-[#2563EB]">Add line</button>
+                        </thead>
+                        <tbody id="requisition-lines">
+                            @foreach ($lines as $index => $line)
+                                <tr data-requisition-line data-line-index="{{ $index }}">
+                                    <td class="p-2"><input name="items[{{ $index }}][item_model]" value="{{ $line['item_model'] ?? '' }}" required maxlength="255" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
+                                    <td class="p-2"><input name="items[{{ $index }}][item_description]" value="{{ $line['item_description'] ?? '' }}" maxlength="1000" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
+                                    <td class="p-2"><input type="number" min="1" name="items[{{ $index }}][quantity]" value="{{ $line['quantity'] ?? 1 }}" required class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
+                                    <td class="p-2"><input name="items[{{ $index }}][uom]" value="{{ $line['uom'] ?? 'PCS' }}" maxlength="50" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
+                                    <td class="p-2 text-right"><button type="button" class="text-[11px] text-red-600" data-remove-line>Remove</button></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <div id="requisition-lines-empty" class="{{ $initialLineCount > 0 ? 'hidden ' : '' }}border-t border-[#E5E7EB] px-3 py-5 text-center text-[11px] text-slate-400">
+                        No products added yet. Search for a product and select “Add Product”.
+                    </div>
+                </div>
+                <button type="button" id="add-requisition-line" class="text-[12px] font-medium text-[#2563EB]">Add custom line</button>
+            </section>
+            <div class="flex justify-end">
                 <div class="flex gap-2">
                     <a href="{{ route('admin.procurement.requisitions.index') }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] text-slate-600">Cancel</a>
                     <button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit requisition</button>
@@ -88,21 +112,101 @@
 
 @push('scripts')
     <script>
-        const body = document.getElementById('requisition-lines');
-        document.getElementById('add-requisition-line').addEventListener('click', () => {
-            const index = body.querySelectorAll('tr').length;
-            const row = document.createElement('tr');
-            row.innerHTML = `<td class="p-2"><input name="items[${index}][item_model]" required maxlength="255" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                <td class="p-2"><input name="items[${index}][item_description]" maxlength="1000" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                <td class="p-2"><input type="number" min="1" name="items[${index}][quantity]" value="1" required class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                <td class="p-2"><input name="items[${index}][uom]" value="PCS" maxlength="50" class="w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]"></td>
-                <td class="p-2 text-right"><button type="button" class="text-[11px] text-red-600" data-remove-line>Remove</button></td>`;
-            body.append(row);
-        });
-        body.addEventListener('click', (event) => {
-            if (event.target.matches('[data-remove-line]') && body.querySelectorAll('tr').length > 1) {
-                event.target.closest('tr').remove();
-            }
-        });
+        (() => {
+            const body = document.getElementById('requisition-lines');
+            const picker = document.getElementById('requisition-picker');
+            let nextLineIndex = Array.from(body.querySelectorAll('[data-requisition-line]'))
+                .reduce((maximum, line) => Math.max(maximum, Number(line.dataset.lineIndex) || 0), -1) + 1;
+
+            const createInput = (name, value, type = 'text', attributes = {}) => {
+                const input = document.createElement('input');
+                input.name = name;
+                input.value = value;
+                input.type = type;
+                input.className = 'w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[12px]';
+                Object.entries(attributes).forEach(([key, attributeValue]) => input.setAttribute(key, attributeValue));
+                return input;
+            };
+
+            const createLine = (index, product = null, quantity = 1) => {
+                const row = document.createElement('tr');
+                row.dataset.requisitionLine = '';
+                row.dataset.lineIndex = String(index);
+                if (product) {
+                    row.dataset.inventoryId = String(product.id);
+                }
+
+                const modelCell = row.insertCell();
+                modelCell.className = 'p-2';
+                modelCell.appendChild(createInput(`items[${index}][item_model]`, product?.model || product?.sku || '', 'text', { required: '', maxlength: '255' }));
+
+                const descriptionCell = row.insertCell();
+                descriptionCell.className = 'p-2';
+                descriptionCell.appendChild(createInput(`items[${index}][item_description]`, product?.name || '', 'text', { maxlength: '1000' }));
+
+                const quantityCell = row.insertCell();
+                quantityCell.className = 'p-2';
+                quantityCell.appendChild(createInput(`items[${index}][quantity]`, String(quantity), 'number', { min: '1', required: '' }));
+
+                const unitCell = row.insertCell();
+                unitCell.className = 'p-2';
+                unitCell.appendChild(createInput(`items[${index}][uom]`, product?.unit || 'PCS', 'text', { maxlength: '50' }));
+
+                const actionCell = row.insertCell();
+                actionCell.className = 'p-2 text-right';
+                const removeButton = document.createElement('button');
+                removeButton.type = 'button';
+                removeButton.className = 'text-[11px] text-red-600';
+                removeButton.dataset.removeLine = '';
+                removeButton.textContent = 'Remove';
+                actionCell.appendChild(removeButton);
+
+                return row;
+            };
+
+            const updateLineState = () => {
+                const count = Array.from(body.querySelectorAll('[data-requisition-line]'))
+                    .filter((line) => line.querySelector('input[name$="[item_model]"]').value.trim() !== '')
+                    .length;
+                document.getElementById('requisition-product-count').textContent = `${count} ${count === 1 ? 'product' : 'products'} added`;
+                document.getElementById('requisition-lines-empty').classList.toggle('hidden', count > 0);
+            };
+
+            document.getElementById('add-requisition-line').addEventListener('click', () => {
+                body.appendChild(createLine(nextLineIndex++));
+                updateLineState();
+            });
+            body.addEventListener('input', updateLineState);
+            body.addEventListener('click', (event) => {
+                if (event.target.matches('[data-remove-line]') && body.querySelectorAll('[data-requisition-line]').length > 1) {
+                    event.target.closest('[data-requisition-line]').remove();
+                    updateLineState();
+                }
+            });
+            picker.addEventListener('inventory-product-added', (event) => {
+                const productId = String(event.detail.product.id);
+                const alreadyAdded = Array.from(body.querySelectorAll('[data-inventory-id]'))
+                    .some((line) => line.dataset.inventoryId === productId);
+                if (alreadyAdded) {
+                    picker.dispatchEvent(new CustomEvent('inventory-product-error', {
+                        detail: 'This product is already in the requested list.',
+                    }));
+                    return;
+                }
+
+                const blankLine = Array.from(body.querySelectorAll('[data-requisition-line]')).find((line) => {
+                    return line.querySelector('input[name$="[item_model]"]').value.trim() === ''
+                        && line.querySelector('input[name$="[item_description]"]').value.trim() === '';
+                });
+                const newLine = createLine(nextLineIndex++, event.detail.product, event.detail.quantity);
+                if (blankLine) {
+                    blankLine.replaceWith(newLine);
+                } else {
+                    body.appendChild(newLine);
+                }
+                updateLineState();
+            });
+            updateLineState();
+        })();
     </script>
 @endpush

@@ -149,6 +149,8 @@ class PurchaseRequestController extends Controller
 
     private function inventoryItems()
     {
-        return InventoryItem::query()->orderBy('item_description')->get(['id', 'item_description', 'unit_of_measurement']);
+        return InventoryItem::query()
+            ->orderBy('item_description')
+            ->get(['id', 'po_sku_number', 'manufacturer', 'model_pixel_pitch', 'item_description', 'unit_of_measurement']);
     }
 }

@@ -26,6 +26,31 @@
         @if ($document->notes)
             <p class="border border-[#E5E7EB] bg-white px-4 py-3 text-[12px] text-slate-700">{{ $document->notes }}</p>
         @endif
+        <section class="space-y-3 border border-[#E5E7EB] bg-white p-4">
+            <h2 class="text-[13px] font-semibold text-slate-900">Item allocations</h2>
+            @if ($document->lines->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-120 text-left text-[12px]">
+                        <thead class="bg-[#F8F9FA] text-[11px] text-slate-500">
+                            <tr>
+                                <th class="px-3 py-2">Purchase order item</th>
+                                <th class="px-3 py-2 text-right">Allocated amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($document->lines as $line)
+                                <tr class="border-t border-[#E5E7EB]">
+                                    <td class="px-3 py-2">{{ $line->purchaseOrderLine->description }}</td>
+                                    <td class="px-3 py-2 text-right tabular-nums">{{ number_format((float) $line->amount, 2) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-[11px] text-slate-500">This payment request predates item-level allocations; no item split was recorded.</p>
+            @endif
+        </section>
         <div class="flex flex-wrap gap-2">
             @if ($document->isDraft())
                 <a href="{{ route('admin.procurement.payment-requests.edit', $document) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>

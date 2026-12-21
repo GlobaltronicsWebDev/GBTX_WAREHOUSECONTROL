@@ -1,12 +1,14 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\InventoryItem;
+use App\Models\SrfRequisition;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
-use App\Http\Controllers\Controller;
-use App\Models\SrfRequisition;
-use Illuminate\Http\Request;
 
 
 class RequisitionController extends Controller
@@ -68,6 +70,9 @@ class RequisitionController extends Controller
 
     return view('admin.procurement.requisitions.create', [
         'lines' => $lines,
+        'inventoryItems' => InventoryItem::query()
+            ->orderBy('item_description')
+            ->get(['id', 'po_sku_number', 'manufacturer', 'model_pixel_pitch', 'item_description', 'unit_of_measurement']),
     ]);
 }
 

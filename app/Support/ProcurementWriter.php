@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\PaymentRequest;
+use App\Models\PaymentRequestLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
 use App\Models\PurchaseRequest;
@@ -166,12 +167,16 @@ class ProcurementWriter
     {
         return DB::transaction(function () use ($validated, $user): PaymentRequest {
             $order = $this->lockPayableOrder((int) $validated['purchase_order_id']);
-            $this->ensureAmountFits($order, (float) $validated['amount']);
-            $payment = new PaymentRequest(Arr::except($validated, []));
+            $amountCents = $this->paymentAllocationTotal($order, $validated['lines'], $validated['amount']);
+            $amount = $amountCents / 100;
+            $this->ensureAmountFits($order, $amount);
+            $payment = new PaymentRequest(Arr::except($validated, 'lines'));
+            $payment->amount = number_format($amount, 2, '.', '');
             $payment->number = $this->nextNumber('payment_request', 'PAY-');
             $payment->status = 'draft';
             $payment->requested_by = $user->id;
             $payment->saveOrFail();
+            $this->savePaymentRequestLines($payment, $validated['lines']);
 
             return $payment;
         });
@@ -186,8 +191,14 @@ class ProcurementWriter
             $payment = PaymentRequest::query()->lockForUpdate()->findOrFail($payment->id);
             $this->ensureStatus($payment->status, ['draft'], 'A payment request can only be edited while it is a draft.');
             $order = $this->lockPayableOrder((int) $validated['purchase_order_id']);
-            $this->ensureAmountFits($order, (float) $validated['amount'], $payment->id);
-            $payment->fill($validated)->saveOrFail();
+            $amountCents = $this->paymentAllocationTotal($order, $validated['lines'], $validated['amount'], $payment->id);
+            $amount = $amountCents / 100;
+            $this->ensureAmountFits($order, $amount, $payment->id);
+            $payment->fill(Arr::except($validated, 'lines'));
+            $payment->amount = number_format($amount, 2, '.', '');
+            $payment->saveOrFail();
+            $payment->lines()->delete();
+            $this->savePaymentRequestLines($payment, $validated['lines']);
 
             return $payment;
         });
@@ -314,6 +325,77 @@ class ProcurementWriter
             throw ValidationException::withMessages([
                 'amount' => 'The amount is higher than the unpaid balance of '.$order->number.'.',
             ]);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function paymentAllocationTotal(
+        PurchaseOrder $order,
+        array $lines,
+        string|int|float $amount,
+        ?int $exceptPaymentId = null,
+    ): int
+    {
+        $orderLines = $order->lines->keyBy('id');
+        $orderLineIds = $orderLines->keys()->all();
+        $seenLineIds = [];
+        $allocationTotalCents = 0;
+        $committedAllocations = PaymentRequestLine::query()
+            ->whereIn('purchase_order_line_id', $orderLineIds)
+            ->whereHas('paymentRequest', function ($query) use ($order, $exceptPaymentId): void {
+                $query->where('purchase_order_id', $order->id)
+                    ->where('status', '!=', 'rejected')
+                    ->when($exceptPaymentId, fn ($query) => $query->whereKeyNot($exceptPaymentId));
+            })
+            ->get(['purchase_order_line_id', 'amount'])
+            ->groupBy('purchase_order_line_id');
+
+        foreach ($lines as $line) {
+            $lineId = (int) $line['purchase_order_line_id'];
+            if (! $orderLines->has($lineId) || in_array($lineId, $seenLineIds, true)) {
+                throw ValidationException::withMessages([
+                    'lines' => 'Choose each payment item from the selected purchase order only once.',
+                ]);
+            }
+
+            $seenLineIds[] = $lineId;
+            $allocationCents = (int) round((float) $line['amount'] * 100);
+            $orderLine = $orderLines->get($lineId);
+            $lineTotalCents = (int) round($orderLine->quantity * (float) $orderLine->unit_cost * 100);
+            $alreadyCommittedCents = (int) round((float) $committedAllocations->get($lineId, collect())
+                ->sum(fn (PaymentRequestLine $allocation): float => (float) $allocation->amount) * 100);
+
+            if ($allocationCents > max(0, $lineTotalCents - $alreadyCommittedCents)) {
+                throw ValidationException::withMessages([
+                    'lines' => 'An item allocation exceeds its remaining unpaid PO line total.',
+                ]);
+            }
+
+            $allocationTotalCents += $allocationCents;
+        }
+
+        $amountCents = (int) round((float) $amount * 100);
+        if ($allocationTotalCents !== $amountCents) {
+            throw ValidationException::withMessages([
+                'amount' => 'The item allocations must add up exactly to the payment request amount.',
+            ]);
+        }
+
+        return $allocationTotalCents;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function savePaymentRequestLines(PaymentRequest $payment, array $lines): void
+    {
+        foreach ($lines as $line) {
+            $payment->lines()->save(new PaymentRequestLine([
+                'purchase_order_line_id' => $line['purchase_order_line_id'],
+                'amount' => $line['amount'],
+            ]));
         }
     }
 

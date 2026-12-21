@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\PaymentRequest;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -53,6 +54,213 @@ class PaymentRequestControllerTest extends TestCase
             ->assertSee('PAY-000001')
             ->assertSee('PO-000003')
             ->assertSee('Example Supplier')
+            ->assertSee('predates item-level allocations')
             ->assertSee('Submit');
+    }
+
+    public function test_payment_request_form_displays_purchase_order_items_for_allocation(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+
+        $this->actingAs($user)
+            ->get(route('admin.procurement.payment-requests.create', ['purchase_order' => $order->id]))
+            ->assertSee('Allocate payment to PO items')
+            ->assertSee('LED panel')
+            ->assertSee('Mounting frame')
+            ->assertSee('Available to pay');
+    }
+
+    public function test_payment_request_saves_item_allocations_when_they_match_the_total(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+        $firstLine = $order->lines[0];
+        $secondLine = $order->lines[1];
+
+        $response = $this->actingAs($user)->post(route('admin.procurement.payment-requests.store'), [
+            'purchase_order_id' => $order->id,
+            'amount' => '75.00',
+            'payee' => 'Example Supplier',
+            'purpose' => 'Payment for selected items',
+            'lines' => [
+                ['purchase_order_line_id' => $firstLine->id, 'amount' => '50.00'],
+                ['purchase_order_line_id' => $secondLine->id, 'amount' => '25.00'],
+            ],
+        ]);
+        $payment = PaymentRequest::query()->firstOrFail();
+
+        $response->assertRedirect(route('admin.procurement.payment-requests.show', $payment));
+        $this->assertDatabaseHas('payment_requests', [
+            'id' => $payment->id,
+            'amount' => '75.00',
+        ]);
+        $this->assertDatabaseHas('payment_request_lines', [
+            'payment_request_id' => $payment->id,
+            'purchase_order_line_id' => $firstLine->id,
+            'amount' => '50.00',
+        ]);
+        $this->assertDatabaseHas('payment_request_lines', [
+            'payment_request_id' => $payment->id,
+            'purchase_order_line_id' => $secondLine->id,
+            'amount' => '25.00',
+        ]);
+
+        $this->get(route('admin.procurement.payment-requests.show', $payment))
+            ->assertSee('Item allocations')
+            ->assertSee('LED panel')
+            ->assertSee('50.00');
+    }
+
+    public function test_draft_payment_request_can_replace_its_item_allocations(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+        $firstLine = $order->lines[0];
+        $secondLine = $order->lines[1];
+        $payment = new PaymentRequest([
+            'purchase_order_id' => $order->id,
+            'amount' => 40,
+            'payee' => 'Example Supplier',
+            'purpose' => 'Previous allocation',
+        ]);
+        $payment->number = 'PAY-000002';
+        $payment->status = 'draft';
+        $payment->requested_by = $user->id;
+        $payment->save();
+        $payment->lines()->create([
+            'purchase_order_line_id' => $firstLine->id,
+            'amount' => 40,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('admin.procurement.payment-requests.edit', $payment))
+            ->assertSee('Allocate payment to PO items')
+            ->assertSee('LED panel');
+
+        $this->put(route('admin.procurement.payment-requests.update', $payment), [
+            'purchase_order_id' => $order->id,
+            'amount' => '30.00',
+            'payee' => 'Example Supplier',
+            'purpose' => 'Updated allocation',
+            'lines' => [
+                ['purchase_order_line_id' => $firstLine->id, 'amount' => '20.00'],
+                ['purchase_order_line_id' => $secondLine->id, 'amount' => '10.00'],
+            ],
+        ])->assertRedirect(route('admin.procurement.payment-requests.show', $payment));
+
+        $this->assertDatabaseCount('payment_request_lines', 2);
+        $this->assertDatabaseHas('payment_request_lines', [
+            'payment_request_id' => $payment->id,
+            'purchase_order_line_id' => $firstLine->id,
+            'amount' => '20.00',
+        ]);
+        $this->assertDatabaseHas('payment_request_lines', [
+            'payment_request_id' => $payment->id,
+            'purchase_order_line_id' => $secondLine->id,
+            'amount' => '10.00',
+        ]);
+    }
+
+    public function test_payment_request_rejects_allocations_that_do_not_equal_the_total(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+        $firstLine = $order->lines[0];
+
+        $this->from(route('admin.procurement.payment-requests.create'))
+            ->actingAs($user)
+            ->post(route('admin.procurement.payment-requests.store'), [
+                'purchase_order_id' => $order->id,
+                'amount' => '75.00',
+                'payee' => 'Example Supplier',
+                'lines' => [
+                    ['purchase_order_line_id' => $firstLine->id, 'amount' => '50.00'],
+                ],
+            ])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('payment_requests', 0);
+        $this->assertDatabaseCount('payment_request_lines', 0);
+    }
+
+    public function test_payment_request_rejects_items_from_another_order(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+        $otherOrder = $this->payableOrder('PO-000009');
+        $foreignLine = $otherOrder->lines->first();
+
+        $this->from(route('admin.procurement.payment-requests.create'))
+            ->actingAs($user)
+            ->post(route('admin.procurement.payment-requests.store'), [
+                'purchase_order_id' => $order->id,
+                'amount' => '10.00',
+                'payee' => 'Example Supplier',
+                'lines' => [
+                    ['purchase_order_line_id' => $foreignLine->id, 'amount' => '10.00'],
+                ],
+            ])
+            ->assertSessionHasErrors('lines');
+
+        $this->assertDatabaseCount('payment_requests', 0);
+        $this->assertDatabaseCount('payment_request_lines', 0);
+    }
+
+    public function test_payment_request_cannot_allocate_more_than_the_unpaid_amount_of_an_item(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->payableOrder();
+        $firstLine = $order->lines[0];
+        $base = [
+            'purchase_order_id' => $order->id,
+            'payee' => 'Example Supplier',
+        ];
+
+        $this->actingAs($user)->post(route('admin.procurement.payment-requests.store'), array_merge($base, [
+            'amount' => '150.00',
+            'lines' => [
+                ['purchase_order_line_id' => $firstLine->id, 'amount' => '150.00'],
+            ],
+        ]))->assertRedirect();
+
+        $this->from(route('admin.procurement.payment-requests.create'))
+            ->post(route('admin.procurement.payment-requests.store'), array_merge($base, [
+                'amount' => '60.00',
+                'lines' => [
+                    ['purchase_order_line_id' => $firstLine->id, 'amount' => '60.00'],
+                ],
+            ]))
+            ->assertSessionHasErrors('lines');
+
+        $this->assertDatabaseCount('payment_requests', 1);
+        $this->assertDatabaseCount('payment_request_lines', 1);
+    }
+
+    private function payableOrder(string $number = 'PO-000008'): PurchaseOrder
+    {
+        $order = new PurchaseOrder([
+            'supplier_name' => 'Example Supplier',
+            'order_date' => '2026-12-21',
+        ]);
+        $order->number = $number;
+        $order->status = 'issued';
+        $order->save();
+        $order->lines()->saveMany([
+            new PurchaseOrderLine([
+                'description' => 'LED panel',
+                'quantity' => 2,
+                'uom' => 'PCS',
+                'unit_cost' => 100,
+            ]),
+            new PurchaseOrderLine([
+                'description' => 'Mounting frame',
+                'quantity' => 1,
+                'uom' => 'PCS',
+                'unit_cost' => 50,
+            ]),
+        ]);
+
+        return $order->load('lines');
     }
 }

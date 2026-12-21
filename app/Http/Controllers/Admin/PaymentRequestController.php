@@ -38,11 +38,16 @@ class PaymentRequestController extends Controller
     public function create(Request $request): View
     {
         $orders = $this->payableOrders();
-        $selected = $orders->firstWhere('id', (int) $request->query('purchase_order'));
+        $selected = $orders->firstWhere('id', (int) old('purchase_order_id', $request->query('purchase_order')));
+        $allocationLines = old('lines', []);
+        if (! is_array($allocationLines)) {
+            $allocationLines = [];
+        }
+        $allocationLines = array_values(array_filter($allocationLines, 'is_array'));
         $document = new PaymentRequest([
             'purchase_order_id' => $selected?->id,
             'payee' => $selected?->supplier_name,
-            'amount' => $selected ? number_format($selected->balance(), 2, '.', '') : null,
+            'amount' => old('amount', $selected ? number_format($selected->balance(), 2, '.', '') : null),
             'due_date' => now()->toDateString(),
             'purpose' => $selected ? 'Payment for '.$selected->number : null,
         ]);
@@ -50,6 +55,7 @@ class PaymentRequestController extends Controller
         return view('admin.procurement.payment-requests.form', [
             'document' => $document,
             'orders' => $orders,
+            'allocationLines' => $allocationLines,
         ]);
     }
 
@@ -64,17 +70,27 @@ class PaymentRequestController extends Controller
     public function show(PaymentRequest $paymentRequest): View
     {
         return view('admin.procurement.payment-requests.show', [
-            'document' => $paymentRequest->load(['purchaseOrder.lines', 'requester', 'decider']),
+            'document' => $paymentRequest->load(['purchaseOrder.lines', 'requester', 'decider', 'lines.purchaseOrderLine']),
         ]);
     }
 
     public function edit(PaymentRequest $paymentRequest): View
     {
         abort_unless($paymentRequest->isDraft(), 403);
+        $paymentRequest->load('lines');
+        $allocationLines = old('lines', $paymentRequest->lines->map(fn ($line): array => [
+            'purchase_order_line_id' => $line->purchase_order_line_id,
+            'amount' => $line->amount,
+        ])->all());
+        if (! is_array($allocationLines)) {
+            $allocationLines = [];
+        }
+        $allocationLines = array_values(array_filter($allocationLines, 'is_array'));
 
         return view('admin.procurement.payment-requests.form', [
             'document' => $paymentRequest,
-            'orders' => $this->payableOrders($paymentRequest->purchase_order_id),
+            'orders' => $this->payableOrders($paymentRequest->purchase_order_id, $paymentRequest->id),
+            'allocationLines' => $allocationLines,
         ]);
     }
 
@@ -125,13 +141,23 @@ class PaymentRequestController extends Controller
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'purpose' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:10000'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.purchase_order_line_id' => ['required', 'integer', 'distinct', Rule::exists('purchase_order_lines', 'id')],
+            'lines.*.amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
         ]);
     }
 
-    private function payableOrders(?int $includeId = null)
+    private function payableOrders(?int $includeId = null, ?int $exceptPaymentId = null)
     {
         return PurchaseOrder::query()
-            ->with('lines')
+            ->with(['lines' => function ($query) use ($exceptPaymentId): void {
+                $query->withSum(['paymentRequestLines as committed_payment_amount' => function ($query) use ($exceptPaymentId): void {
+                    $query->whereHas('paymentRequest', function ($query) use ($exceptPaymentId): void {
+                        $query->where('status', '!=', 'rejected')
+                            ->when($exceptPaymentId, fn ($query) => $query->whereKeyNot($exceptPaymentId));
+                    });
+                }], 'amount');
+            }])
             ->where(function ($query) use ($includeId): void {
                 $query->whereIn('status', ['issued', 'closed']);
                 if ($includeId) {
@@ -139,6 +165,7 @@ class PaymentRequestController extends Controller
                 }
             })
             ->orderBy('number')
-            ->get();
+            ->get()
+            ->each(fn (PurchaseOrder $order) => $order->setAttribute('available_balance', $order->balance($exceptPaymentId)));
     }
 }
