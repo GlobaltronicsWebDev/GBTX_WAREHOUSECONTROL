@@ -14,6 +14,11 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasTable('srf_requisitions')
+            || ! Schema::hasColumn('srf_requisitions', 'inventory_item_id')) {
+            return;
+        }
+
         if (DB::table('srf_requisitions')->whereNull('inventory_item_id')->exists()) {
             throw new RuntimeException('Cannot require inventory links while manual SRF lines exist.');
         }
@@ -23,6 +28,11 @@ return new class extends Migration
 
     private function changeInventoryItemNullability(bool $nullable): void
     {
+        if (! Schema::hasTable('srf_requisitions')
+            || ! Schema::hasColumn('srf_requisitions', 'inventory_item_id')) {
+            return;
+        }
+
         $foreignKey = collect(Schema::getForeignKeys('srf_requisitions'))
             ->first(fn (array $key): bool => $key['columns'] === ['inventory_item_id']
                 && $key['foreign_table'] === 'inventory_items');
