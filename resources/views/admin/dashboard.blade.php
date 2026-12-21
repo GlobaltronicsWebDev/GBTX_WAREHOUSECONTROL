@@ -63,30 +63,30 @@
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21V7m5 5-5-5-5 5M4 4h16"/></svg>
                     <span>Stock Out</span>
                 </a>
-                <button type="button" disabled title="Prototype navigation only" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
+                <a href="{{ $user->canManageImports() ? route('admin.import-shipments.create') : route('admin.import-shipments.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="M3 8h18v12H3zM5 8l2-4h10l2 4M12 4v10m-4-4 4 4 4-4"/></svg>
                     <span>Import Entry</span>
-                </button>
-                <button type="button" disabled title="Prototype navigation only" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
+                </a>
+                <a href="{{ route('admin.projects.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="M3 6h18v14H3zM7 6V4h10v2M7 10h10M7 14h6"/></svg>
                     <span>Projects</span>
-                </button>
+                </a>
                 <a href="{{ route('admin.srf.approved') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16.5 9"/></svg>
                     <span>Approvals</span>
                 </a>
-                <button type="button" onclick="openInstallationSrfModal()" @disabled(! $canReviewSrf) class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-[#2563EB] disabled:cursor-not-allowed disabled:text-slate-400">
+                <a href="{{ route('admin.procurement.requisitions.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
                     <span>Requisitions</span>
-                </button>
-                <button type="button" disabled title="Prototype navigation only" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
+                </a>
+                <a href="{{ route('admin.procurement.purchase-orders.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="M3 7h18v13H3zM7 7V4h10v3M7 12h10M7 16h6"/></svg>
                     <span>Purchases</span>
-                </button>
-                <button type="button" disabled title="Prototype navigation only" class="flex h-12 w-14.5 shrink-0 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-400">
+                </a>
+                <a href="{{ route('admin.procurement.payment-requests.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path stroke-linecap="round" d="M3 10h18M7 15h4"/></svg>
                     <span>Payments</span>
-                </button>
+                </a>
                 <a href="{{ route('admin.reports.index') }}" class="flex h-12 w-14.5 shrink-0 flex-col items-center justify-center gap-1 text-[10px] leading-none text-slate-600 hover:text-[#2563EB]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="M4 19V5m0 14h17"/><path stroke-linejoin="round" d="m7 15 4-4 3 2 6-7"/></svg>
                     <span>Reports</span>
@@ -121,23 +121,23 @@
                     <p class="tabular-nums text-[22px] font-semibold leading-6">—</p>
                     <span class="text-[10px] text-slate-400">Unavailable</span>
                 </div>
-                <p class="mt-1 truncate text-[10px] text-slate-500">Inventory data is not tracked</p>
+                <p class="mt-1 truncate text-[10px] text-slate-500">Reorder thresholds are not configured</p>
             </article>
             <article class="min-w-0 border border-[#E5E7EB] bg-white px-3 py-2.5">
                 <p class="text-[11px] font-medium text-slate-500">Active Import Shipments</p>
                 <div class="mt-1 flex items-end justify-between gap-2">
-                    <p class="tabular-nums text-[22px] font-semibold leading-6">—</p>
-                    <span class="text-[10px] text-slate-400">Unavailable</span>
+                    <p class="tabular-nums text-[22px] font-semibold leading-6">{{ number_format($activeImportShipmentCount) }}</p>
+                    <span class="text-[10px] text-slate-400">In progress</span>
                 </div>
-                <p class="mt-1 truncate text-[10px] text-slate-500">Shipment data is not tracked</p>
+                <p class="mt-1 truncate text-[10px] text-slate-500">Transit, arrival, or customs clearance</p>
             </article>
             <article class="min-w-0 border border-[#E5E7EB] bg-white px-3 py-2.5">
                 <p class="text-[11px] font-medium text-slate-500">Today’s Dispatches</p>
                 <div class="mt-1 flex items-end justify-between gap-2">
-                    <p class="tabular-nums text-[22px] font-semibold leading-6">—</p>
-                    <span class="text-[10px] text-slate-400">Unavailable</span>
+                    <p class="tabular-nums text-[22px] font-semibold leading-6">{{ number_format($todayDispatchCount) }}</p>
+                    <span class="text-[10px] text-slate-400">Stock-out records</span>
                 </div>
-                <p class="mt-1 truncate text-[10px] text-slate-500">Dispatch data is not tracked</p>
+                <p class="mt-1 truncate text-[10px] text-slate-500">Recorded for today</p>
             </article>
         </section>
 
@@ -241,7 +241,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-400">SRF records and notifications are loaded from the application database. Inventory, shipment, procurement, and dispatch data are not tracked.</div>
+                <div class="border-t border-[#E5E7EB] px-3 py-2 text-[10px] text-slate-400">SRF, inventory, procurement, and import shipment records are loaded from the application database.</div>
             </section>
 
         </section>
@@ -262,6 +262,14 @@
                 <form method="POST" action="{{ route('admin.operations.installation.srf') }}" class="space-y-4 p-4">
                     @csrf
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label class="text-[11px] font-medium text-slate-600 sm:col-span-2 lg:col-span-3">Link to project
+                            <select id="srfProjectId" name="project_id" class="mt-1 h-8 w-full border border-[#E5E7EB] bg-white px-2 text-[12px] outline-none focus:border-[#2563EB]">
+                                <option value="">No linked project</option>
+                                @foreach ($projects as $project)
+                                    <option value="{{ $project->id }}" data-project-name="{{ $project->name }}" data-client="{{ $project->client }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->code }} — {{ $project->name }}</option>
+                                @endforeach
+                            </select>
+                        </label>
                         <label class="text-[11px] font-medium text-slate-600">Project / client
                             <input name="project_name" list="srfProjectSuggestions" value="{{ old('project_name') }}" class="mt-1 h-8 w-full border border-[#E5E7EB] px-2 text-[12px] outline-none focus:border-[#2563EB]" required>
                         </label>
@@ -481,6 +489,17 @@
         @endif
 
         <script>
+            const srfProjectSelector = document.getElementById('srfProjectId');
+            srfProjectSelector?.addEventListener('change', () => {
+                const selectedProject = srfProjectSelector.selectedOptions[0];
+                if (!selectedProject?.value) {
+                    return;
+                }
+
+                document.querySelector('#installationSrfModal [name="project_name"]').value = selectedProject.dataset.projectName || '';
+                document.querySelector('#installationSrfModal [name="client"]').value = selectedProject.dataset.client || selectedProject.dataset.projectName || '';
+            });
+
             function openInstallationSrfModal() {
                 document.getElementById('installationSrfModal')?.classList.replace('hidden', 'flex');
             }

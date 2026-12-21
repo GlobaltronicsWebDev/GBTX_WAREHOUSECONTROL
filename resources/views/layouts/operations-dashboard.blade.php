@@ -155,17 +155,15 @@
                         @endforelse
                     </div>
 
-                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="projectMenu" aria-expanded="false" aria-controls="projectMenu">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.projects.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="projectMenu" aria-expanded="{{ request()->routeIs('admin.projects.*') ? 'true' : 'false' }}" aria-controls="projectMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <path stroke-linejoin="round" d="M3 6.5h7l2 2H21v10.8a1.7 1.7 0 0 1-1.7 1.7H4.7A1.7 1.7 0 0 1 3 19.3V6.5Z"/>
                         </svg>
                         <span class="sidebar-copy flex-1">Project</span>
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
-                    <div id="projectMenu" class="sidebar-subnav hidden pb-1 pl-8">
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left font-mono text-[11px] text-slate-400">9FE-4479</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left font-mono text-[11px] text-slate-400">SXN-2816</button>
-                        <button type="button" disabled class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Project Lists</button>
+                    <div id="projectMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.projects.*') ? '' : 'hidden' }}">
+                        <a href="{{ route('admin.projects.index') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.projects.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.projects.*')) aria-current="page" @endif>Project Lists</a>
                     </div>
 
                     <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="logisticsMenu" aria-expanded="{{ request()->routeIs('admin.delivery-receipts.*') ? 'true' : 'false' }}" aria-controls="logisticsMenu">
@@ -180,18 +178,18 @@
                         <a href="{{ route('admin.delivery-receipts.index') }}" class="block h-7 w-full text-left text-[12px] {{ request()->routeIs('admin.delivery-receipts.*') ? 'font-medium text-[#2563EB]' : 'text-slate-500 hover:text-slate-700' }}" @if (request()->routeIs('admin.delivery-receipts.*')) aria-current="page" @endif>Delivery Receipts</a>
                     </div>
 
-                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-slate-700 hover:bg-[#EAECEF]" data-menu-toggle="importMenu" aria-expanded="false" aria-controls="importMenu">
+                    <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.import-shipments.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="importMenu" aria-expanded="{{ request()->routeIs('admin.import-shipments.*') ? 'true' : 'false' }}" aria-controls="importMenu">
                         <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                             <path stroke-linejoin="round" d="M3 8h18v12H3zM5 8l2-4h10l2 4M12 4v10m-4-4 4 4 4-4"/>
                         </svg>
                         <span class="sidebar-copy flex-1">Importation</span>
                         <svg class="sidebar-copy h-3.5 w-3.5 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 7.5 5 5 5-5"/></svg>
                     </button>
-                    <div id="importMenu" class="sidebar-subnav hidden pb-1 pl-8">
-                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Shipments &amp; BL</button>
-                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Customs Clearance</button>
-                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Landed Costing</button>
-                        <button type="button"  class="block h-7 w-full cursor-not-allowed text-left text-[12px] text-slate-400">Brokerage &amp; Duties</button>
+                    <div id="importMenu" class="sidebar-subnav pb-1 pl-8 {{ request()->routeIs('admin.import-shipments.*') ? '' : 'hidden' }}">
+                        <a href="{{ route('admin.import-shipments.index') }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Shipments &amp; BL</a>
+                        <a href="{{ route('admin.import-shipments.index', ['section' => 'customs']) }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Customs Clearance</a>
+                        <a href="{{ route('admin.import-shipments.index', ['section' => 'costing']) }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Landed Costing</a>
+                        <a href="{{ route('admin.import-shipments.index', ['section' => 'brokerage']) }}" class="block h-7 w-full text-left text-[12px] text-slate-500 hover:text-slate-700">Brokerage &amp; Duties</a>
                     </div>
     <!-- //procurement -->
 <button type="button" class="sidebar-nav-button flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left {{ request()->routeIs('admin.procurement.*') ? 'bg-[#EAECEF] text-[#2563EB]' : 'text-slate-700 hover:bg-[#EAECEF]' }}" data-menu-toggle="procurementMenu" aria-expanded="{{ request()->routeIs('admin.procurement.*') ? 'true' : 'false' }}" aria-controls="procurementMenu">
@@ -252,7 +250,7 @@
                     </svg>
                     <span class="sidebar-copy sidebar-bottom-label">Reports</span>
                 </a>
-                <p class="sidebar-copy px-2 pt-2 text-[10px] text-slate-400">ERP modules shown as a UI prototype</p>
+                <p class="sidebar-copy px-2 pt-2 text-[10px] text-slate-400">Operations modules connected to live records</p>
             </div>
         </aside>
 

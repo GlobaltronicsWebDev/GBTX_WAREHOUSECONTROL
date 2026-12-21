@@ -74,6 +74,11 @@ class StockTransaction extends Model
         return $this->hasOne(DeliveryReceipt::class);
     }
 
+    public function importShipment(): HasOne
+    {
+        return $this->hasOne(ImportShipment::class);
+    }
+
     /**
      * @return HasOne<Assembly, $this>
      */

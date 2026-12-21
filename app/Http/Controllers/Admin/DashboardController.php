@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ImportShipment;
 use App\Models\InventoryItem;
+use App\Models\Project;
 use App\Models\Role;
 use App\Models\SrfRequisition;
 use App\Models\StockTransaction;
@@ -79,6 +81,14 @@ class DashboardController extends Controller
             'autoSsoNumber' => 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT),
             'srfProjectSuggestions' => $srfSuggestions('project_name'),
             'srfClientSuggestions' => $srfSuggestions('client'),
+            'projects' => Project::query()->whereNotIn('status', ['completed', 'cancelled'])->orderBy('code')->get(['id', 'code', 'name', 'client']),
+            'activeImportShipmentCount' => ImportShipment::query()
+                ->whereIn('status', ['in_transit', 'arrived', 'customs_clearance'])
+                ->count(),
+            'todayDispatchCount' => StockTransaction::query()
+                ->where('type', 'out')
+                ->whereDate('transaction_date', today())
+                ->count(),
             'canSearchSrfInventory' => $canSearchSrfInventory,
             'srfWarehouses' => $canSearchSrfInventory
                 ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)->orderBy('name')->get(['id', 'name'])
@@ -234,6 +244,7 @@ class DashboardController extends Controller
         abort_unless($request->user()?->canManageSrf(), 403);
 
         $validated = $request->validate([
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->whereIn('status', ['planning', 'active', 'on_hold'])],
             'client' => ['nullable', 'string', 'max:255'],
             'po_number' => ['nullable', 'string', 'max:100'],
             'date_needed' => ['nullable', 'date'],
@@ -262,10 +273,15 @@ class DashboardController extends Controller
             ->max();
         $distinctSrfCount = SrfRequisition::distinct('srf_number')->count('srf_number');
 
+        $project = isset($validated['project_id']) ? Project::query()->findOrFail($validated['project_id']) : null;
         $validated['srf_number'] = ($validated['srf_number'] ?? null) ?: date('Y').' - '.str_pad(max(956, $maxSequence) + 1, 4, '0', STR_PAD_LEFT);
         $validated['sso_number'] = ($validated['sso_number'] ?? null) ?: 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT);
-        $validated['project_name'] = ($validated['project_name'] ?? null) ?: (($validated['client'] ?? null) ?: 'Installation Project');
-        $validated['client'] = ($validated['client'] ?? null) ?: $validated['project_name'];
+        $validated['project_name'] = $project
+            ? $project->name
+            : (($validated['project_name'] ?? null) ?: (($validated['client'] ?? null) ?: 'Installation Project'));
+        $validated['client'] = $project
+            ? ($project->client ?: $project->name)
+            : (($validated['client'] ?? null) ?: $validated['project_name']);
         $validated['po_number'] = ($validated['po_number'] ?? null) ?: $validated['srf_number'];
         $validated['requisition_date'] = ($validated['requisition_date'] ?? null) ?: date('Y-m-d');
         $validated['department'] = $validated['department'] ?? 'TECHNICAL';
@@ -283,6 +299,7 @@ class DashboardController extends Controller
                     'srf_number' => $validated['srf_number'],
                     'sso_number' => $validated['sso_number'],
                     'project_name' => $validated['project_name'],
+                    'project_id' => $validated['project_id'] ?? null,
                     'client' => $validated['client'],
                     'po_number' => $validated['po_number'],
                     'date_needed' => $validated['date_needed'] ?? null,

@@ -10,8 +10,10 @@ use App\Http\Controllers\Admin\DeliveryReceiptController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\InventoryCsvController;
 use App\Http\Controllers\Admin\InventoryItemController;
+use App\Http\Controllers\Admin\ImportShipmentController;
 use App\Http\Controllers\Admin\PaymentRequestController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\ProjectController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\PurchaseRequestController;
 use App\Http\Controllers\Admin\RequisitionController;
@@ -72,6 +74,21 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/reports', [DashboardController::class, 'reports'])->name('reports.index');
     Route::get('/reports/audit', [AuditLogController::class, 'index'])->name('reports.audit');
     Route::get('/reports/transactions', [DashboardController::class, 'transactionReport'])->name('reports.transactions');
+
+    Route::resource('projects', ProjectController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+    Route::post('/import-shipments/{importShipment}/costs', [ImportShipmentController::class, 'addCost'])->name('import-shipments.costs.store');
+    Route::delete('/import-shipments/{importShipment}/costs/{cost}', [ImportShipmentController::class, 'deleteCost'])->name('import-shipments.costs.destroy');
+    Route::post('/import-shipments/{importShipment}/documents', [ImportShipmentController::class, 'uploadDocument'])->name('import-shipments.documents.store');
+    Route::get('/import-shipments/{importShipment}/documents/{document}', [ImportShipmentController::class, 'downloadDocument'])->name('import-shipments.documents.download');
+    Route::post('/import-shipments/{importShipment}/dispatch', [ImportShipmentController::class, 'dispatch'])->name('import-shipments.dispatch');
+    Route::post('/import-shipments/{importShipment}/arrive', [ImportShipmentController::class, 'markArrived'])->name('import-shipments.arrive');
+    Route::post('/import-shipments/{importShipment}/customs', [ImportShipmentController::class, 'startCustoms'])->name('import-shipments.customs.start');
+    Route::post('/import-shipments/{importShipment}/customs/clear', [ImportShipmentController::class, 'clearCustoms'])->name('import-shipments.customs.clear');
+    Route::post('/import-shipments/{importShipment}/receive', [ImportShipmentController::class, 'receive'])->name('import-shipments.receive');
+    Route::get('/import-shipments/inventory-items', [ImportShipmentController::class, 'searchInventoryItems'])->name('import-shipments.inventory-items');
+    Route::resource('import-shipments', ImportShipmentController::class)
+        ->parameters(['import-shipments' => 'importShipment'])
+        ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
 
     Route::prefix('procurement')->name('procurement.')->group(function () {
         Route::get('/requisitions', [RequisitionController::class, 'index'])->name('requisitions.index');

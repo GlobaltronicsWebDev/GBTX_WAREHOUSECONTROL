@@ -121,6 +121,21 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->isItAdmin() || $this->isExecutive();
     }
 
+    public function canManageProjects(): bool
+    {
+        return $this->isItAdmin() || $this->isWarehouseAdmin() || $this->isExecutive();
+    }
+
+    public function canManageImports(): bool
+    {
+        return $this->canManageProjects();
+    }
+
+    public function canReceiveImportShipments(): bool
+    {
+        return $this->canManageImports() || $this->isWarehouseStaff();
+    }
+
     /**
      * Determine if the user is a Technical personnel.
      */

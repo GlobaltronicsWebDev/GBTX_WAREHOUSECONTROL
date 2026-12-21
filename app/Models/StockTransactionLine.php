@@ -15,9 +15,15 @@ class StockTransactionLine extends Model
         'warehouse_location_name',
         'quantity',
         'unit_of_measurement',
+        'unit_cost_php',
         'stock_before',
         'stock_after',
     ];
+
+    protected function casts(): array
+    {
+        return ['unit_cost_php' => 'decimal:4'];
+    }
 
     /**
      * @return BelongsTo<StockTransaction, $this>

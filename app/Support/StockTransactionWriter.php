@@ -103,6 +103,7 @@ class StockTransactionWriter
                         'warehouse_location_name' => $warehouseLocationName,
                         'quantity' => $quantity,
                         'unit_of_measurement' => $line['unit_of_measurement'],
+                        'unit_cost_php' => $line['unit_cost_php'] ?? null,
                         'stock_before' => $stockBefore,
                         'stock_after' => min($balances),
                     ]);

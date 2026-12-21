@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SrfRequisition extends Model
 {
@@ -10,6 +11,7 @@ class SrfRequisition extends Model
         'srf_number',
         'sso_number',
         'project_name',
+        'project_id',
         'client',
         'po_number',
         'date_needed',
@@ -49,6 +51,11 @@ class SrfRequisition extends Model
     public function requester()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     public function verifier()
