@@ -62,6 +62,25 @@ class InventoryItemController extends Controller
             }
         }
 
+        $stockHealthColors = [
+            'In Stock' => ['class' => 'bg-emerald-500', 'color' => '#10b981'],
+            'Low Stock' => ['class' => 'bg-amber-500', 'color' => '#f59e0b'],
+            'Last Stock' => ['class' => 'bg-orange-500', 'color' => '#f97316'],
+            'Out of Stock' => ['class' => 'bg-red-500', 'color' => '#ef4444'],
+        ];
+        $stockHealthGradient = '#f1f3f5';
+        if ($totalItems > 0) {
+            $stockHealthSegments = [];
+            $cumulativeCount = 0;
+            foreach ($stockHealthColors as $status => $color) {
+                $start = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
+                $cumulativeCount += $stockHealth[$status];
+                $end = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
+                $stockHealthSegments[] = $color['color'].' '.$start.'% '.$end.'%';
+            }
+            $stockHealthGradient = 'conic-gradient('.implode(', ', $stockHealthSegments).')';
+        }
+
         $warehouseLocations = WarehouseLocation::query()
             ->where('is_active', true)
             ->where('navigation_enabled', true)
@@ -69,7 +88,14 @@ class InventoryItemController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return view('admin.inventory.dashboard', compact('totalItems', 'stockHealth', 'stockHealthUnits', 'warehouseLocations'));
+        return view('admin.inventory.dashboard', compact(
+            'totalItems',
+            'stockHealth',
+            'stockHealthUnits',
+            'stockHealthColors',
+            'stockHealthGradient',
+            'warehouseLocations',
+        ));
     }
 
     public function index(Request $request): View

@@ -22,6 +22,23 @@ class InventoryItemControllerTest extends TestCase
         $this->seed(RoleSeeder::class);
     }
 
+    public function test_inventory_dashboard_receives_a_stock_health_gradient_for_empty_and_populated_inventory(): void
+    {
+        $user = $this->userWithRbacRole();
+
+        $this->actingAs($user)
+            ->get(route('admin.inventory.dashboard'))
+            ->assertOk()
+            ->assertViewHas('stockHealthGradient', '#f1f3f5')
+            ->assertSee('background: #f1f3f5', false);
+
+        InventoryItem::create(['item_description' => 'In-stock panel', 'available_qty' => 6]);
+
+        $this->get(route('admin.inventory.dashboard'))
+            ->assertOk()
+            ->assertViewHas('stockHealthGradient', 'conic-gradient(#10b981 0.0000% 100.0000%, #f59e0b 100.0000% 100.0000%, #f97316 100.0000% 100.0000%, #ef4444 100.0000% 100.0000%)');
+    }
+
     public function test_warehouse_admin_can_add_an_inventory_item(): void
     {
         $user = $this->userWithRbacRole('WAREHOUSE');

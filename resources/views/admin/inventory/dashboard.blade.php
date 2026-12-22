@@ -4,7 +4,9 @@
 @section('breadcrumb', 'Inventory / Dashboard')
 
 @section('content')
-    @php($permissions = app(\App\Support\RbacPermissionService::class))
+    @php
+        $permissions = app(\App\Support\RbacPermissionService::class);
+    @endphp
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <section class="flex flex-col gap-3 border-b border-[#E5E7EB] pb-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="flex items-start gap-3">
@@ -200,26 +202,6 @@
             </div>
 
             <section class="min-w-0 border border-[#E5E7EB] bg-white" aria-labelledby="stockHealthHeading">
-                @php
-                    $stockHealthColors = [
-                        'In Stock' => ['class' => 'bg-emerald-500', 'color' => '#10b981'],
-                        'Low Stock' => ['class' => 'bg-amber-500', 'color' => '#f59e0b'],
-                        'Last Stock' => ['class' => 'bg-orange-500', 'color' => '#f97316'],
-                        'Out of Stock' => ['class' => 'bg-red-500', 'color' => '#ef4444'],
-                    ];
-                    $stockHealthGradient = '#f1f3f5';
-                    if ($totalItems > 0) {
-                        $stockHealthSegments = [];
-                        $cumulativeCount = 0;
-                        foreach ($stockHealthColors as $status => $color) {
-                            $start = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
-                            $cumulativeCount += $stockHealth[$status];
-                            $end = number_format($cumulativeCount / $totalItems * 100, 4, '.', '');
-                            $stockHealthSegments[] = $color['color'].' '.$start.'% '.$end.'%';
-                        }
-                        $stockHealthGradient = 'conic-gradient('.implode(', ', $stockHealthSegments).')';
-                    }
-                @endphp
                 <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2.5">
                     <h2 id="stockHealthHeading" class="text-[12px] font-semibold text-slate-800">Stock Health</h2>
                     <form action="{{ route('admin.inventory.dashboard') }}" method="GET">

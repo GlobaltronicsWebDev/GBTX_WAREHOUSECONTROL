@@ -445,6 +445,13 @@ class AdminDashboardTest extends TestCase
             'totalItems' => 10000,
             'stockHealth' => ['In Stock' => 0, 'Low Stock' => 6, 'Last Stock' => 9991, 'Out of Stock' => 3],
             'stockHealthUnits' => ['In Stock' => [], 'Low Stock' => [], 'Last Stock' => [], 'Out of Stock' => []],
+            'stockHealthColors' => [
+                'In Stock' => ['class' => 'bg-emerald-500', 'color' => '#10b981'],
+                'Low Stock' => ['class' => 'bg-amber-500', 'color' => '#f59e0b'],
+                'Last Stock' => ['class' => 'bg-orange-500', 'color' => '#f97316'],
+                'Out of Stock' => ['class' => 'bg-red-500', 'color' => '#ef4444'],
+            ],
+            'stockHealthGradient' => '#f1f3f5',
             'warehouseLocations' => collect(),
             'errors' => new ViewErrorBag,
         ])->assertSee('&lt;0.1%', false);
