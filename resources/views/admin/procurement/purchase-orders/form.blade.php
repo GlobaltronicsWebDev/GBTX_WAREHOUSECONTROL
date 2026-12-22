@@ -106,7 +106,7 @@
             @include('admin.procurement._lines', ['costField' => 'unit_cost'])
             <div class="flex justify-end gap-2">
                 <a href="{{ $document->exists ? route('admin.procurement.purchase-orders.show', $document) : route('admin.procurement.purchase-orders.index') }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Cancel</a>
-                <button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Save draft</button>
+                <button data-rbac-module="purchase_orders" data-rbac-action="{{ $document->exists ? 'edit' : 'create' }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Save draft</button>
             </div>
         </form>
     </div>

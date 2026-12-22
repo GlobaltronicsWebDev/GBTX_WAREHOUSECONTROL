@@ -24,13 +24,13 @@
         @include('admin.procurement._line-table', ['rows' => $document->lines, 'costField' => 'estimated_unit_cost'])
         <div class="flex flex-wrap gap-2">
             @if ($document->isDraft())
-                <a href="{{ route('admin.procurement.purchase-requests.edit', $document) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
-                <form method="POST" action="{{ route('admin.procurement.purchase-requests.submit', $document) }}">@csrf<button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit</button></form>
+                <a href="{{ route('admin.procurement.purchase-requests.edit', $document) }}" data-rbac-module="purchase_requests" data-rbac-action="edit" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
+                <form method="POST" action="{{ route('admin.procurement.purchase-requests.submit', $document) }}">@csrf<button data-rbac-module="purchase_requests" data-rbac-action="create" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit</button></form>
             @elseif ($document->status === 'submitted' && auth()->user()?->canApproveProcurement())
-                <form method="POST" action="{{ route('admin.procurement.purchase-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="approved"><button class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Approve</button></form>
-                <form method="POST" action="{{ route('admin.procurement.purchase-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="rejected"><button class="rounded-sm bg-rose-600 px-3 py-2 text-[12px] font-medium text-white">Reject</button></form>
+                <form method="POST" action="{{ route('admin.procurement.purchase-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="approved"><button data-rbac-module="purchase_requests" data-rbac-action="approve" class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Approve</button></form>
+                <form method="POST" action="{{ route('admin.procurement.purchase-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="rejected"><button data-rbac-module="purchase_requests" data-rbac-action="approve" class="rounded-sm bg-rose-600 px-3 py-2 text-[12px] font-medium text-white">Reject</button></form>
             @elseif ($document->status === 'approved' && ! $document->purchaseOrder)
-                <a href="{{ route('admin.procurement.purchase-orders.create', ['purchase_request' => $document->id]) }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Create purchase order</a>
+                <a href="{{ route('admin.procurement.purchase-orders.create', ['purchase_request' => $document->id]) }}" data-rbac-module="purchase_orders" data-rbac-action="create" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Create purchase order</a>
             @elseif ($document->purchaseOrder)
                 <a href="{{ route('admin.procurement.purchase-orders.show', $document->purchaseOrder) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Open {{ $document->purchaseOrder->number }}</a>
             @endif

@@ -4,13 +4,14 @@
 @section('breadcrumb', 'Requisitions')
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
             <div>
                 <h1 class="text-[20px] font-semibold text-slate-900">Requisitions</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Stock requisition forms filed in this warehouse. {{ $counts['all'] }} total, {{ $counts['pending'] }} pending, {{ $counts['approved'] }} approved.</p>
             </div>
-            @if (auth()->user()?->canManageSrf())
+            @if ($permissions->can(auth()->user(), 'requisitions_srf', 'create'))
                 <a href="{{ route('admin.procurement.requisitions.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Requisition</a>
             @endif
         </div>

@@ -123,7 +123,7 @@
     <footer class="flex items-center justify-between gap-2 border-t border-[#E5E7EB] bg-[#F8F9FA] px-5 py-3">
         <div class="flex items-center gap-2">
             <a id="inventoryDrawerMovementsLink" href="#" class="inline-flex h-8 items-center rounded-sm border border-[#E5E7EB] bg-white px-3 text-[11px] font-medium text-slate-700 hover:bg-slate-100">Movements</a>
-            <a id="inventoryDrawerEditLink" href="#" class="inline-flex h-8 items-center rounded-sm bg-[#2563EB] px-3 text-[11px] font-medium text-white hover:bg-blue-700">Edit Item</a>
+            <a id="inventoryDrawerEditLink" href="#" data-rbac-module="inventory_list" data-rbac-action="edit" class="inline-flex h-8 items-center rounded-sm bg-[#2563EB] px-3 text-[11px] font-medium text-white hover:bg-blue-700">Edit Item</a>
         </div>
         <button type="button" id="inventoryDrawerDismiss" class="inline-flex h-8 items-center rounded-sm border border-[#E5E7EB] bg-white px-3 text-[11px] text-slate-600 hover:bg-slate-100">Close</button>
     </footer>

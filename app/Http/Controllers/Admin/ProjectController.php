@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ImportShipment;
 use App\Models\Project;
 use App\Models\SrfRequisition;
+use App\Support\RbacPermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class ProjectController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, RbacPermissionService $permissions): View
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -22,14 +23,20 @@ class ProjectController extends Controller
         $search = trim($filters['search'] ?? '');
         $status = $filters['status'] ?? '';
 
-        $projects = Project::query()
+        $query = Project::query()
             ->withCount(['srfRequisitions', 'importShipments'])
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
                 $query->where('code', 'like', "%{$search}%")
                     ->orWhere('name', 'like', "%{$search}%")
                     ->orWhere('client', 'like', "%{$search}%");
             }))
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($status !== '', fn ($query) => $query->where('status', $status));
+
+        if ($permissions->scope($request->user(), 'projects') === 'OWN') {
+            $query->where('created_by', $request->user()->id);
+        }
+
+        $projects = $query
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -40,14 +47,11 @@ class ProjectController extends Controller
 
     public function create(Request $request): View
     {
-        abort_unless($request->user()->canManageProjects(), 403);
-
         return view('admin.projects.form', ['project' => new Project]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->canManageProjects(), 403);
         $validated = $this->validateProject($request);
         $validated['created_by'] = $request->user()->id;
         $validated['updated_by'] = $request->user()->id;
@@ -74,14 +78,11 @@ class ProjectController extends Controller
 
     public function edit(Request $request, Project $project): View
     {
-        abort_unless($request->user()->canManageProjects(), 403);
-
         return view('admin.projects.form', compact('project'));
     }
 
     public function update(Request $request, Project $project): RedirectResponse
     {
-        abort_unless($request->user()->canManageProjects(), 403);
         $validated = $this->validateProject($request, $project);
         $validated['updated_by'] = $request->user()->id;
         $project->update($validated);

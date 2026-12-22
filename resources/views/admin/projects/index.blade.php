@@ -4,13 +4,14 @@
 @section('breadcrumb', 'Projects')
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
             <div>
                 <h1 class="text-[20px] font-semibold text-slate-900">Projects</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Maintain the project register used by requisitions and import shipments.</p>
             </div>
-            @if (Auth::user()->canManageProjects())
+            @if ($permissions->can(Auth::user(), 'projects', 'create'))
                 <a href="{{ route('admin.projects.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Project</a>
             @endif
         </div>

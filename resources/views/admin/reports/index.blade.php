@@ -4,6 +4,7 @@
 @section('breadcrumb', 'Reports')
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <section class="-mx-3 flex items-center gap-2 border-y border-[#E5E7EB] px-3 py-2.5 text-[10px] uppercase tracking-wide text-slate-500 sm:-mx-5 sm:px-5" aria-label="Report date and time">
             <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -15,7 +16,7 @@
         </section>
 
         <section class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4" aria-label="Available reports">
-            @if (config('audit.enabled') && Auth::user()->isAdmin())
+            @if (config('audit.enabled') && $permissions->can(Auth::user(), 'settings_users_roles', 'view'))
                 <article class="flex min-h-32 flex-col border border-[#E5E7EB] bg-white p-4">
                     <h2 class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Audit Log</h2>
                     <p class="mt-2 text-[11px] text-slate-500">Recorded application changes; sensitive values are redacted.</p>

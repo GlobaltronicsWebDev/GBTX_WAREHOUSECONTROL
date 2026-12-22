@@ -109,6 +109,7 @@ class WarehouseLocationControllerTest extends TestCase
         $warehouseAdmin = User::factory()->create();
         $warehouseAdmin->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
         $location = WarehouseLocation::factory()->create(['name' => 'Marikina']);
+        $this->assignWarehouseBranch($warehouseAdmin, $location);
         WarehouseLocation::factory()->create([
             'name' => 'Hidden Warehouse',
             'navigation_enabled' => false,
@@ -165,6 +166,7 @@ class WarehouseLocationControllerTest extends TestCase
         $otherWarehouse = WarehouseLocation::factory()->create(['name' => 'Marikina']);
         $admin = User::factory()->create();
         $admin->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
+        $this->assignWarehouseBranch($admin, $warehouse);
         for ($number = 1; $number <= 11; $number++) {
             InventoryItem::create([
                 'item_description' => sprintf('First floor panel %02d', $number),
@@ -212,6 +214,8 @@ class WarehouseLocationControllerTest extends TestCase
     {
         $warehouse = WarehouseLocation::where('name', 'A Juan')->firstOrFail();
         $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
+        $this->assignWarehouseBranch($user, $warehouse);
 
         $this->actingAs($user)->get(route('admin.warehouses.show', ['location' => $warehouse, 'sub_location' => 'A JUAN MAIN 3RD FLOOR']))
             ->assertSee('No items found in this sub-location.');
@@ -228,6 +232,7 @@ class WarehouseLocationControllerTest extends TestCase
         $otherWarehouse = WarehouseLocation::factory()->create();
         $user = User::factory()->create();
         $user->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
+        $this->assignWarehouseBranch($user, $warehouse);
         for ($number = 1; $number <= 11; $number++) {
             InventoryItem::create([
                 'tag_number' => sprintf('MATCH-%02d', $number),

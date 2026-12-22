@@ -955,7 +955,7 @@
                     @foreach ($roles as $role)
                         <label class="flex items-center gap-2 p-2 rounded-lg hover:bg-white transition-colors cursor-pointer select-none">
                             <input 
-                                type="checkbox" 
+                                type="radio"
                                 name="roles[]" 
                                 value="{{ $role->id }}" 
                                 class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
@@ -1055,7 +1055,7 @@
                     @foreach ($roles as $role)
                         <label class="flex items-center gap-2 p-2 rounded-lg hover:bg-white transition-colors cursor-pointer select-none">
                             <input 
-                                type="checkbox" 
+                                type="radio"
                                 name="roles[]" 
                                 value="{{ $role->id }}" 
                                 id="edit_role_{{ $role->id }}"

@@ -79,6 +79,7 @@ class ProfileControllerTest extends TestCase
             'Admin',
             'IT',
             'Logistics and Warehouse',
+            'Importation',
             'Sales',
             'TSD',
             'DBE',
@@ -107,7 +108,7 @@ class ProfileControllerTest extends TestCase
             $response->assertSeeText($option);
         }
 
-        $this->assertDatabaseCount('departments', 18);
+        $this->assertDatabaseCount('departments', 19);
         $this->assertDatabaseCount('companies', 10);
     }
 

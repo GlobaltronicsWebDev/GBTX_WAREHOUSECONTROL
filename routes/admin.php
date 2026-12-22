@@ -8,14 +8,15 @@ use App\Http\Controllers\Admin\CredentialController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeliveryReceiptController;
 use App\Http\Controllers\Admin\DepartmentController;
+use App\Http\Controllers\Admin\ImportShipmentController;
 use App\Http\Controllers\Admin\InventoryCsvController;
 use App\Http\Controllers\Admin\InventoryItemController;
-use App\Http\Controllers\Admin\ImportShipmentController;
 use App\Http\Controllers\Admin\PaymentRequestController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\ProjectController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\PurchaseRequestController;
+use App\Http\Controllers\Admin\RbacController;
 use App\Http\Controllers\Admin\RequisitionController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\StockTransactionController;
@@ -23,17 +24,11 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WarehouseDashboardController;
 use App\Http\Controllers\Admin\WarehouseLocationController;
 use App\Mail\MyTestEmail;
-use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'account.active', 'rbac.route'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', function () {
         return redirect()->route('admin.dashboard');
     });
@@ -130,6 +125,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::put('/settings/security/password', [ProfileController::class, 'updatePassword'])
         ->middleware('password.confirm')
         ->name('settings.security.password');
+    Route::get('/settings/rbac', [RbacController::class, 'index'])->name('settings.rbac');
 
     // Credentials & Access Control (Restricted to IT Administrators and Executives)
     Route::middleware('settings.manage')->group(function () {

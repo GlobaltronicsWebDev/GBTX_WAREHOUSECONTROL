@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WarehouseLocation;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -18,9 +19,15 @@ class ImportShipmentControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_cleared_import_is_received_once_with_allocated_landed_unit_costs(): void
     {
-        $user = $this->userWithRole('warehouse-admin');
+        $user = $this->userWithRole('importation');
         $project = Project::query()->create([
             'code' => 'PRJ-100',
             'name' => 'Showroom upgrade',
@@ -105,7 +112,7 @@ class ImportShipmentControllerTest extends TestCase
     public function test_import_manager_can_search_inventory_and_store_private_shipment_documents(): void
     {
         Storage::fake('local');
-        $user = $this->userWithRole('warehouse-admin');
+        $user = $this->userWithRole('importation');
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse, 'SKU-SEARCH', 'Searchable panel');
         $shipment = ImportShipment::query()->create([
@@ -148,7 +155,7 @@ class ImportShipmentControllerTest extends TestCase
 
     public function test_landed_costs_use_quantity_when_invoice_values_are_zero(): void
     {
-        $user = $this->userWithRole('warehouse-admin');
+        $user = $this->userWithRole('importation');
         $warehouse = WarehouseLocation::factory()->create();
         $first = $this->inventoryItem($warehouse, 'SKU-FIRST', 'First item');
         $second = $this->inventoryItem($warehouse, 'SKU-SECOND', 'Second item');
@@ -185,8 +192,12 @@ class ImportShipmentControllerTest extends TestCase
 
     private function userWithRole(string $slug): User
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::factory()->create(['slug' => $slug]));
+        $role = Role::query()->where('slug', $slug)->firstOrFail();
+        $user = User::factory()->create([
+            'role_id' => $role->id,
+            'department_id' => $role->department_id,
+        ]);
+        $user->roles()->sync([$role->id]);
 
         return $user;
     }

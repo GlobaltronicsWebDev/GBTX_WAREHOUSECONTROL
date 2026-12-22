@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Branch;
 use App\Models\InventoryItem;
 use App\Models\Role;
 use App\Models\StockTransaction;
 use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +19,12 @@ use Tests\TestCase;
 class StockTransactionControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
 
     #[TestWith(['in'])]
     #[TestWith(['out'])]
@@ -30,7 +38,13 @@ class StockTransactionControllerTest extends TestCase
         $admin->roles()->attach($adminRole);
         $actor->roles()->attach($adminRole);
         $staff->roles()->attach(Role::factory()->create(['slug' => 'warehouse-staff']));
-        $item = $this->inventoryItem(WarehouseLocation::factory()->create(), ['item_description' => 'LED panel']);
+        $warehouse = WarehouseLocation::factory()->create();
+        $item = $this->inventoryItem($warehouse, ['item_description' => 'LED panel']);
+        $branch = Branch::query()->create([
+            'name' => $warehouse->name,
+            'warehouse_location_id' => $warehouse->id,
+        ]);
+        $staff->branches()->sync([$branch->id]);
         $data = $type === 'in'
             ? [
                 'transaction_date' => '2026-11-28', 'supplier_name' => 'Demo supplier', 'received_by' => 'Clerk',
@@ -67,7 +81,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_movement_forms_detect_the_item_location_for_inbound_and_outbound_stock(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['name' => 'Primary Warehouse']);
         $this->inventoryItem($warehouse, ['sub_location' => 'Rack A']);
 
@@ -86,7 +100,7 @@ class StockTransactionControllerTest extends TestCase
     public function test_stock_in_saves_multiple_lines_and_increases_all_inventory_balances(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $panel = $this->inventoryItem($warehouse, [
             'po_sku_number' => 'SKU-PANEL',
@@ -173,7 +187,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_in_source_details_show_when_optional_fields_are_not_provided(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $transaction = StockTransaction::query()->create([
             'reference_number' => 'SI-2026-000001',
             'type' => 'in',
@@ -192,7 +206,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_out_deducts_all_balances_and_records_both_handlers(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse, [
             'sub_location' => 'Dispatch Shelf',
@@ -242,7 +256,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_reference_sequence_is_shared_and_failed_transactions_do_not_consume_a_number(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $item = $this->inventoryItem(WarehouseLocation::factory()->create());
         $stockIn = [
             'transaction_date' => '2026-11-28',
@@ -270,7 +284,7 @@ class StockTransactionControllerTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_04_152740_create_stock_transaction_sequences_table.php');
         $migration->down();
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $item = $this->inventoryItem(WarehouseLocation::factory()->create());
         StockTransaction::query()->create([
             'type' => 'out',
@@ -310,7 +324,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_in_ignores_forged_type_and_server_controlled_fields(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $otherUser = User::factory()->create();
         $item = $this->inventoryItem(WarehouseLocation::factory()->create());
 
@@ -338,7 +352,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_transaction_rejects_unexpected_line_fields_without_writing(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $item = $this->inventoryItem(WarehouseLocation::factory()->create());
         $data = $this->stockOutData($item, 1);
         $data['lines'][0]['stock_after'] = 999;
@@ -352,7 +366,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_pages_escape_untrusted_transaction_content(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $payload = '<script>alert(1)</script>';
         $transaction = StockTransaction::query()->create([
             'type' => 'in',
@@ -376,7 +390,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_out_rejects_quantity_above_available_stock_without_partial_changes(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $firstItem = $this->inventoryItem($warehouse, [
             'item_description' => 'First item',
@@ -432,7 +446,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_transactions_reject_zero_quantity(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse);
         $data = $this->stockOutData($item, 0);
@@ -452,7 +466,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_restored_stock_line_escapes_product_names(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $name = 'Panel </template><script>alert(1)</script>';
         $item = $this->inventoryItem($warehouse, ['item_description' => $name]);
@@ -468,7 +482,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_transaction_rejects_a_unit_that_differs_from_the_inventory_item(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse, ['unit_of_measurement' => 'PCS']);
         $data = [
@@ -506,7 +520,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_in_rejects_a_balance_that_would_exceed_the_supported_quantity_range(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create();
         $item = $this->inventoryItem($warehouse, [
             'on_hand' => 4294967295,
@@ -539,7 +553,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_out_report_exposes_print_and_export_actions(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $transaction = StockTransaction::query()->create([
             'reference_number' => 'SO-2026-000001',
             'type' => 'out',
@@ -569,7 +583,7 @@ class StockTransactionControllerTest extends TestCase
 
     public function test_stock_in_report_export_includes_each_product_and_escapes_spreadsheet_formulas(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $transaction = StockTransaction::query()->create([
             'reference_number' => 'SI-2026-000001',
             'type' => 'in',

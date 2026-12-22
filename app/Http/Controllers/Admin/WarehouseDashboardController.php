@@ -41,7 +41,6 @@ class WarehouseDashboardController extends Controller
 
     public function destroySelected(Request $request, WarehouseLocation $location): RedirectResponse
     {
-        abort_unless($request->user()->canDeleteInventoryItems(), 403);
         abort_unless($location->is_active && $location->navigation_enabled, 404);
 
         $validated = $request->validate([
@@ -76,7 +75,6 @@ class WarehouseDashboardController extends Controller
 
     public function destroyAll(Request $request, WarehouseLocation $location): RedirectResponse
     {
-        abort_unless($request->user()->canDeleteInventoryItems(), 403);
         abort_unless($location->is_active && $location->navigation_enabled, 404);
 
         $request->validate([

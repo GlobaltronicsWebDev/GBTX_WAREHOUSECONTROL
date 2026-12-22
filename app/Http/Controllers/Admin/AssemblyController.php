@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Assembly;
 use App\Models\InventoryItem;
 use App\Models\StockTransactionLine;
+use App\Models\User;
 use App\Support\AssemblyWriter;
+use App\Support\RbacPermissionService;
 use App\Support\StockTransactionWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,10 +25,13 @@ class AssemblyController extends Controller
 {
     private const PAGE_SIZE = 25;
 
+    public function __construct(private readonly RbacPermissionService $permissions) {}
+
     public function index(): View
     {
         $this->ensureEnabled();
-        $assemblies = Assembly::query()->with('finishedItem')->orderByDesc('id')->paginate(self::PAGE_SIZE);
+        $assemblies = $this->visibleAssemblies(auth()->user())
+            ->with('finishedItem')->orderByDesc('id')->paginate(self::PAGE_SIZE);
 
         return view('admin.assemblies.index', compact('assemblies'));
     }
@@ -47,10 +53,14 @@ class AssemblyController extends Controller
 
     private function form(?Assembly $assembly = null): View
     {
-        $items = InventoryItem::query()->whereNotNull('warehouse_location_id')->orderBy('item_description')
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds(auth()->user(), 'assemblies');
+        $items = InventoryItem::query()->whereNotNull('warehouse_location_id')
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('warehouse_location_id', $locationIds))
+            ->orderBy('item_description')
             ->get(['id', 'item_description', 'unit_of_measurement', 'po_sku_number', 'tag_number']);
         $sources = StockTransactionLine::query()
             ->whereHas('transaction', fn ($query) => $query->where('type', 'in'))
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('warehouse_location_id', $locationIds))
             ->with('transaction')
             ->orderByDesc('id')->get();
 
@@ -115,7 +125,6 @@ class AssemblyController extends Controller
     public function deconstruct(Request $request, Assembly $assembly, AssemblyWriter $writer, StockTransactionWriter $stockWriter): RedirectResponse
     {
         $this->ensureEnabled();
-        abort_unless($request->user()->isAdmin(), 403, 'Only admins can deconstruct assemblies.');
         $writer->deconstruct($assembly, $request->user(), $stockWriter);
 
         return redirect()->route('admin.assemblies.show', $assembly)->with('status', 'Assembly deconstructed.');
@@ -124,7 +133,6 @@ class AssemblyController extends Controller
     public function destroySelected(Request $request): RedirectResponse
     {
         $this->ensureEnabled();
-        abort_unless($request->user()->isAdmin(), 403);
 
         $validated = $request->validate([
             'page' => ['required', 'integer', 'min:1'],
@@ -132,8 +140,8 @@ class AssemblyController extends Controller
             'assemblies.*' => ['required', 'integer', 'min:1', 'distinct'],
         ]);
 
-        $count = DB::transaction(function () use ($validated): int {
-            $selected = Assembly::query()->orderByDesc('id')
+        $count = DB::transaction(function () use ($validated, $request): int {
+            $selected = $this->visibleAssemblies($request->user())->orderByDesc('id')
                 ->forPage((int) $validated['page'], self::PAGE_SIZE)
                 ->lockForUpdate()->get()->whereIn('id', $validated['assemblies']);
 
@@ -165,5 +173,23 @@ class AssemblyController extends Controller
     private function ensureEnabled(): void
     {
         abort_unless(config('assembly.enabled'), 404);
+    }
+
+    /**
+     * @return Builder<Assembly>
+     */
+    private function visibleAssemblies(User $user): Builder
+    {
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds($user, 'assemblies');
+        $query = Assembly::query();
+
+        if ($locationIds !== null) {
+            $query->whereHas('finishedItem', fn (Builder $items) => $items->whereIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('parts.inventoryItem', fn (Builder $items) => $items
+                    ->whereNull('warehouse_location_id')
+                    ->orWhereNotIn('warehouse_location_id', $locationIds));
+        }
+
+        return $query;
     }
 }

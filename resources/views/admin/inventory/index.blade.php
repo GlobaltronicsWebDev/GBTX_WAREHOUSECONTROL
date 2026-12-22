@@ -4,13 +4,19 @@
 @section('breadcrumb', 'Inventory / List')
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
+    @php($canDeleteInventory = $permissions->can(Auth::user(), 'inventory_list', 'delete'))
+    @php($canEditInventory = $permissions->can(Auth::user(), 'inventory_list', 'edit'))
+    @php($canCreateInventory = $permissions->can(Auth::user(), 'item_entry', 'create'))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex flex-col gap-3 border-b border-[#E5E7EB] pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h1 class="text-[20px] font-semibold tracking-tight text-slate-900">Inventory List</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Track received stock, availability, reservations, and history.</p>
             </div>
-            <a href="{{ route('admin.inventory.create') }}" class="inline-flex h-9 items-center justify-center rounded-sm bg-[#2563EB] px-3 text-[12px] font-medium text-white hover:bg-blue-700">Add Item</a>
+            @if ($canCreateInventory)
+                <a href="{{ route('admin.inventory.create') }}" data-rbac-module="item_entry" data-rbac-action="create" class="inline-flex h-9 items-center justify-center rounded-sm bg-[#2563EB] px-3 text-[12px] font-medium text-white hover:bg-blue-700">Add Item</a>
+            @endif
         </div>
 
         @if (session('status'))
@@ -23,11 +29,11 @@
             <button type="submit" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">Search</button>
         </form>
 
-        @if (Auth::user()->canDeleteInventoryItems() && $items->isNotEmpty())
+        @if ($canDeleteInventory && $items->isNotEmpty())
             <form id="delete-selected-inventory" method="POST" action="{{ route('admin.inventory.destroy-selected', request()->only(['search', 'page'])) }}" class="flex flex-wrap items-center gap-3" onsubmit="return confirm('Soft-delete the selected items on this page? They cannot be restored from the application.')">
                 @csrf
                 @method('DELETE')
-                <button id="delete-inventory-selected-button" type="submit" class="inline-flex items-center gap-1 rounded-sm border border-[#E5E7EB] px-2 py-1 text-[11px] text-red-600 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <button id="delete-inventory-selected-button" type="submit" data-rbac-module="inventory_list" data-rbac-action="delete" class="inline-flex items-center gap-1 rounded-sm border border-[#E5E7EB] px-2 py-1 text-[11px] text-red-600 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
                     </svg>
@@ -41,7 +47,7 @@
             <table class="min-w-[1500px] w-full text-left text-[11px]">
                 <thead class="bg-[#F8F9FA] uppercase tracking-wide text-slate-500">
                     <tr>
-                        @if (Auth::user()->canDeleteInventoryItems())
+                        @if ($canDeleteInventory)
                             <th class="px-3 py-2">
                                 <input id="select-inventory-page" type="checkbox" aria-label="Select all items on this page" hidden>
                             </th>
@@ -67,7 +73,7 @@
                 <tbody class="divide-y divide-[#E5E7EB] text-slate-700">
                     @forelse ($items as $item)
                         <tr data-inventory-detail="{{ json_encode($item->toDetailPayload()) }}" class="cursor-pointer transition-colors hover:bg-[#F8F9FA]">
-                            @if (Auth::user()->canDeleteInventoryItems())
+                            @if ($canDeleteInventory)
                                 <td class="px-3 py-2">
                                     <input type="checkbox" name="items[]" value="{{ $item->id }}" form="delete-selected-inventory" aria-label="Select {{ $item->item_description }}" data-inventory-item>
                                 </td>
@@ -91,11 +97,11 @@
                             <td class="px-3 py-2">{{ $item->original_qty }}</td>
                             <td class="px-3 py-2">{{ $item->status_particular ?: '—' }}</td>
                             <td class="max-w-xs px-3 py-2">{{ $item->remarks ?: '—' }}</td>
-                            <td class="px-3 py-2">@include('admin.inventory._actions', ['item' => $item])</td>
+                            <td class="px-3 py-2">@include('admin.inventory._actions', ['item' => $item, 'canDeleteInventory' => $canDeleteInventory, 'canEditInventory' => $canEditInventory])</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ Auth::user()->canDeleteInventoryItems() ? 17 : 16 }}" class="px-3 py-10 text-center text-slate-400">No inventory items found.</td>
+                            <td colspan="{{ $canDeleteInventory ? 17 : 16 }}" class="px-3 py-10 text-center text-slate-400">No inventory items found.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -6,6 +6,8 @@ use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\StockTransaction;
+use App\Models\User;
+use App\Support\RbacPermissionService;
 use App\Support\StockTransactionWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -20,11 +22,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StockTransactionController extends Controller
 {
+    public function __construct(private readonly RbacPermissionService $permissions) {}
+
     public function index(Request $request): View
     {
         $type = $this->transactionType($request);
         $filters = $this->filters($request);
-        $transactions = $this->transactionQuery($type, $filters)
+        $transactions = $this->transactionQuery($type, $filters, $request->user())
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate(25)
@@ -36,9 +40,14 @@ class StockTransactionController extends Controller
     public function create(Request $request): View
     {
         $type = $this->transactionType($request);
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds(
+            $request->user(),
+            $type === 'in' ? 'stock_in' : 'stock_out',
+        );
         $inventoryItems = InventoryItem::query()
             ->with('warehouseLocation')
             ->whereNotNull('warehouse_location_id')
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('warehouse_location_id', $locationIds))
             ->orderBy('item_description')
             ->get();
         $lines = old('lines', []);
@@ -156,8 +165,9 @@ class StockTransactionController extends Controller
     {
         $type = $this->transactionType($request);
         $filters = $this->filters($request);
+        $user = $request->user();
 
-        return response()->streamDownload(function () use ($type, $filters): void {
+        return response()->streamDownload(function () use ($type, $filters, $user): void {
             $output = fopen('php://output', 'w');
             if ($output === false) {
                 throw new RuntimeException('The stock report could not be opened for export.');
@@ -181,7 +191,7 @@ class StockTransactionController extends Controller
                 'Recorded By',
             ], ',', '"', '');
 
-            $this->transactionQuery($type, $filters)
+            $this->transactionQuery($type, $filters, $user)
                 ->with('creator')
                 ->orderBy('id')
                 ->chunkById(250, function ($transactions) use ($output): void {
@@ -221,11 +231,20 @@ class StockTransactionController extends Controller
      * @param  array{from?: string|null, to?: string|null, search?: string|null}  $filters
      * @return Builder<StockTransaction>
      */
-    private function transactionQuery(string $type, array $filters): Builder
+    private function transactionQuery(string $type, array $filters, User $user): Builder
     {
+        $moduleSlug = $type === 'in' ? 'stock_in' : 'stock_out';
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds($user, $moduleSlug);
+
         return StockTransaction::query()
             ->where('type', $type)
             ->with('lines')
+            ->when($locationIds !== null, function (Builder $query) use ($locationIds): void {
+                $query->whereHas('lines', fn (Builder $lines) => $lines->whereIn('warehouse_location_id', $locationIds))
+                    ->whereDoesntHave('lines', fn (Builder $lines) => $lines
+                        ->whereNull('warehouse_location_id')
+                        ->orWhereNotIn('warehouse_location_id', $locationIds));
+            })
             ->when($filters['from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('transaction_date', '>=', $date))
             ->when($filters['to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('transaction_date', '<=', $date))
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {

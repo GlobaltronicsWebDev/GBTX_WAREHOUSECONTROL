@@ -10,7 +10,7 @@
                 <h1 class="text-[20px] font-semibold text-slate-900">Payment Requests</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Track payments against issued or closed purchase orders.</p>
             </div>
-            <a href="{{ route('admin.procurement.payment-requests.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Payment Request</a>
+            <a href="{{ route('admin.procurement.payment-requests.create') }}" data-rbac-module="payment_requests" data-rbac-action="create" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Payment Request</a>
         </div>
         <form method="GET">
             <label for="search" class="sr-only">Search payment requests</label>

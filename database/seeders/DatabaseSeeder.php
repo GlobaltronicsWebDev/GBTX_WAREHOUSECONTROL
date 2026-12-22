@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RoleSeeder::class);
         $this->call(WarehouseLocationSeeder::class);
+        $this->call(BranchSeeder::class);
 
         // IT Admin
         $itAdmin = User::updateOrCreate(
@@ -54,7 +55,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('GlobaltronicsUser@2026'),
             ]
         );
-        $staffRole = Role::where('slug', 'warehouse-staff')->first();
+        $staffRole = Role::where('code', 'WAREHOUSE')->first();
         if ($staffRole) {
             $staffUser->roles()->syncWithoutDetaching([$staffRole->id]);
         }
@@ -72,5 +73,6 @@ class DatabaseSeeder extends Seeder
             $arielMoro->roles()->sync([$techRole->id]);
         }
 
+        $this->call(RbacSeeder::class);
     }
 }

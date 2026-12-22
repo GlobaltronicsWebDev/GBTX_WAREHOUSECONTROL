@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\ExecutiveAccountSeeder;
 use Database\Seeders\RoleSeeder;
@@ -37,13 +36,12 @@ class ExecutiveAccessTest extends TestCase
     public function test_only_executives_and_it_admins_can_access_credential_settings(): void
     {
         $this->seed(RoleSeeder::class);
-        $executive = User::factory()->create();
-        $executive->roles()->attach(Role::where('slug', 'executive')->firstOrFail());
+        $executive = $this->userWithRbacRole('MANAGEMENT');
 
         $this->actingAs($executive)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee(route('admin.settings.companies'));
+            ->assertSee(route('admin.settings.rbac'));
 
         $this->actingAs($executive)
             ->get(route('admin.users.index'))

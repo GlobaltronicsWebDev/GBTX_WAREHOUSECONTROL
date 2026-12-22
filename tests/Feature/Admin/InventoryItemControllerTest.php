@@ -3,9 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\InventoryItem;
-use App\Models\Role;
 use App\Models\StockTransaction;
-use App\Models\User;
 use App\Models\WarehouseLocation;
 use Database\Seeders\RoleSeeder;
 use DOMDocument;
@@ -26,13 +24,13 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_warehouse_admin_can_add_an_inventory_item(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->first());
+        $user = $this->userWithRbacRole('WAREHOUSE');
         $warehouseLocation = WarehouseLocation::factory()->create([
             'name' => 'Main Warehouse',
             'is_active' => true,
             'navigation_enabled' => true,
         ]);
+        $this->assignWarehouseBranch($user, $warehouseLocation);
 
         $response = $this->actingAs($user)->post(route('admin.inventory.store'), $this->itemData($warehouseLocation->id));
 
@@ -51,8 +49,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_authenticated_users_can_add_an_inventory_item(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->first());
+        $user = $this->userWithRbacRole();
         $warehouseLocation = WarehouseLocation::factory()->create([
             'is_active' => true,
             'navigation_enabled' => true,
@@ -70,7 +67,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_inventory_list_displays_original_quantity_after_history(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $item = InventoryItem::create([
             'item_description' => 'LED panel',
             'history_qty' => 17,
@@ -112,7 +109,7 @@ class InventoryItemControllerTest extends TestCase
         ]);
         $item->histories()->create(['quantity' => 3, 'project' => 'History client']);
 
-        $response = $this->actingAs(User::factory()->create())->get(route('admin.warehouses.show', $warehouse));
+        $response = $this->actingAs($this->userWithRbacRole())->get(route('admin.warehouses.show', $warehouse));
 
         $response->assertOk()->assertSeeInOrder([
             'Tag #', 'Date Received', 'PO / SKU No.', 'Manufacturer', 'Model / Pixel Pitch', 'Item Description',
@@ -124,11 +121,11 @@ class InventoryItemControllerTest extends TestCase
         $cells = $xpath->query('//table/tbody/tr[td[contains(., "Warehouse panel")]]/td');
         $cellValues = array_map(fn ($cell) => trim($cell->textContent), iterator_to_array($cells, false));
         $this->assertSame([
-            'TAG-27', '2026-11-20', 'PO-27', 'Maker', 'P2.5', 'Warehouse panel', 'Marikina',
+            '', 'TAG-27', '2026-11-20', 'PO-27', 'Maker', 'P2.5', 'Warehouse panel', 'Marikina',
             '11', '12', '1.25', '8.75', '7 PCS', '8.75 SQM', '4', 'Reserved client',
-        ], array_slice($cellValues, 0, 15));
-        $this->assertStringContainsString('History client', $cells->item(15)->textContent);
-        $this->assertSame(['20', '6', 'Working', 'Checked', '2Floor'], array_slice($cellValues, 16, 5));
+        ], array_slice($cellValues, 0, 16));
+        $this->assertStringContainsString('History client', $cells->item(16)->textContent);
+        $this->assertSame(['20', '6', 'Working', 'Checked', '2Floor'], array_slice($cellValues, 17, 5));
     }
 
     public function test_warehouse_stock_is_paginated_by_ten_items_with_a_stable_order(): void
@@ -148,7 +145,7 @@ class InventoryItemControllerTest extends TestCase
         InventoryItem::create(['item_description' => 'Other warehouse panel', 'warehouse_location_id' => $otherWarehouse->id]);
         InventoryItem::create(['item_description' => 'Deleted panel', 'warehouse_location_id' => $warehouse->id])->delete();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs($this->userWithRbacRole())
             ->get(route('admin.warehouses.show', $warehouse))
             ->assertSee('21 item(s)')
             ->assertSee('>Panel 21</td>', false)
@@ -178,8 +175,8 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_item_can_be_edited_from_inventory_and_warehouse_lists(): void
     {
-        $creator = User::factory()->create();
-        $editor = User::factory()->create();
+        $creator = $this->userWithRbacRole();
+        $editor = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $destination = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $item = InventoryItem::create([
@@ -221,7 +218,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_item_unit_cannot_be_changed_after_stock_transaction_history_exists(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $item = InventoryItem::create([
             'item_description' => 'Panel',
@@ -259,7 +256,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_item_update_rejects_inactive_warehouse_and_invalid_fields(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $inactive = WarehouseLocation::factory()->create(['is_active' => false]);
         $item = InventoryItem::create(['item_description' => 'Original panel', 'warehouse_location_id' => $warehouse->id]);
@@ -281,7 +278,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_existing_inactive_warehouse_can_be_retained_when_editing(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => false, 'navigation_enabled' => false]);
         $item = InventoryItem::create(['item_description' => 'Original panel', 'warehouse_location_id' => $warehouse->id]);
 
@@ -302,7 +299,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_marikina_sub_locations_are_optional_and_displayed_with_items(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $marikina = WarehouseLocation::factory()->create(['name' => 'Marikina', 'is_active' => true, 'navigation_enabled' => true]);
         $data = $this->itemData($marikina->id);
 
@@ -331,7 +328,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_marikina_sub_location_can_be_edited_and_is_cleared_on_transfer(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $marikina = WarehouseLocation::factory()->create(['name' => 'Marikina', 'is_active' => true, 'navigation_enabled' => true]);
         $otherWarehouse = WarehouseLocation::factory()->create(['name' => 'Carmona', 'is_active' => true, 'navigation_enabled' => true]);
         $item = InventoryItem::create([
@@ -354,7 +351,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_invalid_or_other_warehouse_sub_locations_are_rejected(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $marikina = WarehouseLocation::factory()->create(['name' => 'Marikina', 'is_active' => true, 'navigation_enabled' => true]);
         $otherWarehouse = WarehouseLocation::factory()->create(['name' => 'Carmona', 'is_active' => true, 'navigation_enabled' => true]);
 
@@ -373,7 +370,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_ohaap_floor_options_are_saved_and_other_warehouse_choices_are_rejected(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $ohaap = WarehouseLocation::factory()->create(['name' => 'Ohaap', 'is_active' => true, 'navigation_enabled' => true]);
         $marikina = WarehouseLocation::factory()->create(['name' => 'Marikina', 'is_active' => true, 'navigation_enabled' => true]);
         $data = $this->itemData($ohaap->id);
@@ -401,7 +398,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_multiple_project_histories_can_be_added_edited_and_viewed_in_every_warehouse(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $data = $this->itemData($warehouse->id);
         $data['history_submitted'] = '1';
@@ -443,7 +440,7 @@ class InventoryItemControllerTest extends TestCase
         $single = InventoryItem::create(['item_description' => 'Single panel', 'warehouse_location_id' => $warehouse->id]);
         $single->histories()->create(['quantity' => 9, 'project' => 'Client Solo']);
         InventoryItem::create(['item_description' => 'Empty panel', 'warehouse_location_id' => $warehouse->id]);
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->userWithRbacRole());
 
         foreach ([route('admin.inventory.index'), route('admin.warehouses.show', $warehouse)] as $url) {
             $response = $this->get($url);
@@ -466,7 +463,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_invalid_history_update_preserves_item_and_existing_history(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
         $item = InventoryItem::create(['item_description' => 'Original', 'warehouse_location_id' => $warehouse->id]);
         $item->histories()->create(['quantity' => 4, 'project' => 'Existing client']);
@@ -500,13 +497,15 @@ class InventoryItemControllerTest extends TestCase
     {
         $warehouse = WarehouseLocation::factory()->create(['is_active' => true, 'navigation_enabled' => true]);
 
-        foreach (['warehouse-admin', 'it-admin'] as $role) {
-            $user = User::factory()->create();
-            $user->roles()->attach(Role::where('slug', $role)->firstOrFail());
+        foreach (['WAREHOUSE', 'ADMIN'] as $role) {
+            $user = $this->userWithRbacRole($role);
             $item = InventoryItem::create([
                 'item_description' => 'Panel '.$role,
                 'warehouse_location_id' => $warehouse->id,
             ]);
+            if ($role === 'WAREHOUSE') {
+                $this->assignWarehouseBranch($user, $warehouse);
+            }
 
             $this->actingAs($user)->get(route('admin.inventory.index'))
                 ->assertSee('action="'.route('admin.inventory.destroy', $item).'"', false)
@@ -537,13 +536,12 @@ class InventoryItemControllerTest extends TestCase
 
         $this->delete(route('admin.inventory.destroy', $item))->assertRedirect(route('login'));
 
-        foreach (['warehouse-staff', 'technical'] as $role) {
-            $user = User::factory()->create();
-            $user->roles()->attach(Role::where('slug', $role)->firstOrFail());
+        foreach (['LOGISTICS', 'PROJECTS'] as $role) {
+            $user = $this->userWithRbacRole($role);
 
             $this->actingAs($user)->get(route('admin.inventory.index'))
                 ->assertDontSee('action="'.route('admin.inventory.destroy', $item).'"', false)
-                ->assertSee('aria-label="Edit Restricted panel"', false);
+                ->assertDontSee('aria-label="Edit Restricted panel"', false);
             $this->get(route('admin.warehouses.show', $warehouse))
                 ->assertDontSee('action="'.route('admin.inventory.destroy', $item).'"', false);
             $this->delete(route('admin.inventory.destroy', $item))->assertForbidden();
@@ -554,8 +552,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_administrator_can_delete_selected_items_on_the_inventory_page_and_preserve_history(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $first = InventoryItem::create(['item_description' => 'First panel']);
         $first->histories()->create(['quantity' => 2, 'project' => 'Preserved project']);
         $second = InventoryItem::create(['item_description' => 'Second panel']);
@@ -580,8 +577,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_selected_inventory_deletion_rejects_items_outside_the_current_page_or_search(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $oldest = InventoryItem::create(['item_description' => 'Panel old']);
         for ($number = 1; $number <= 25; $number++) {
             InventoryItem::create(['item_description' => "Panel {$number}"]);
@@ -607,13 +603,11 @@ class InventoryItemControllerTest extends TestCase
         $item = InventoryItem::create(['item_description' => 'Panel']);
         $url = route('admin.inventory.destroy-selected');
         $this->delete($url, ['items' => [$item->id]])->assertRedirect(route('login'));
-        $staff = User::factory()->create();
-        $staff->roles()->attach(Role::where('slug', 'warehouse-staff')->firstOrFail());
+        $staff = $this->userWithRbacRole('LOGISTICS');
         $this->actingAs($staff)->get(route('admin.inventory.index'))->assertDontSee('Delete selected');
         $this->delete($url, ['items' => [$item->id]])->assertForbidden();
 
-        $admin = User::factory()->create();
-        $admin->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $admin = $this->userWithRbacRole();
         $this->actingAs($admin)->delete($url, [])->assertSessionHasErrors('items');
         $this->delete($url, ['items' => [$item->id, $item->id]])->assertSessionHasErrors('items.0');
         $this->delete($url, ['items' => range(1, 26)])->assertSessionHasErrors('items');
@@ -622,8 +616,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_selected_inventory_deletion_rolls_back_if_an_item_cannot_be_deleted(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $first = InventoryItem::create(['item_description' => 'First panel']);
         $second = InventoryItem::create(['item_description' => 'Second panel']);
         Event::listen('eloquent.deleting: '.InventoryItem::class, fn (InventoryItem $item) => $item->is($first) ? false : null);
@@ -643,8 +636,7 @@ class InventoryItemControllerTest extends TestCase
     public function test_administrator_can_soft_delete_selected_warehouse_items_and_preserve_history(): void
     {
         $warehouse = WarehouseLocation::factory()->create(['name' => 'Marikina']);
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'warehouse-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $first = InventoryItem::create(['item_description' => 'First panel', 'warehouse_location_id' => $warehouse->id]);
         $first->histories()->create(['quantity' => 2, 'project' => 'Preserved project']);
         $second = InventoryItem::create(['item_description' => 'Second panel', 'warehouse_location_id' => $warehouse->id]);
@@ -670,8 +662,7 @@ class InventoryItemControllerTest extends TestCase
     {
         $warehouse = WarehouseLocation::factory()->create();
         $otherWarehouse = WarehouseLocation::factory()->create();
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $item = InventoryItem::create(['item_description' => 'Panel', 'warehouse_location_id' => $warehouse->id]);
         $other = InventoryItem::create(['item_description' => 'Other panel', 'warehouse_location_id' => $otherWarehouse->id]);
         $url = route('admin.warehouses.inventory.destroy-selected', $warehouse);
@@ -688,8 +679,7 @@ class InventoryItemControllerTest extends TestCase
     {
         $warehouse = WarehouseLocation::factory()->create(['name' => 'Marikina']);
         $otherWarehouse = WarehouseLocation::factory()->create();
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $items = collect();
         for ($number = 1; $number <= 201; $number++) {
             $items->push(InventoryItem::create(['item_description' => "Panel {$number}", 'warehouse_location_id' => $warehouse->id]));
@@ -712,8 +702,7 @@ class InventoryItemControllerTest extends TestCase
     public function test_selected_deletion_rolls_back_when_an_item_cannot_be_deleted(): void
     {
         $warehouse = WarehouseLocation::factory()->create();
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $user = $this->userWithRbacRole();
         $first = InventoryItem::create(['item_description' => 'First panel', 'warehouse_location_id' => $warehouse->id]);
         $second = InventoryItem::create(['item_description' => 'Second panel', 'warehouse_location_id' => $warehouse->id]);
         Event::listen('eloquent.deleting: '.InventoryItem::class, fn (InventoryItem $item) => $item->is($second) ? false : null);
@@ -739,8 +728,7 @@ class InventoryItemControllerTest extends TestCase
 
         $this->delete($selectedUrl, ['items' => [$item->id]])->assertRedirect(route('login'));
         $this->delete($allUrl, ['confirmation' => 'Marikina'])->assertRedirect(route('login'));
-        $staff = User::factory()->create();
-        $staff->roles()->attach(Role::where('slug', 'warehouse-staff')->firstOrFail());
+        $staff = $this->userWithRbacRole('LOGISTICS');
         $this->actingAs($staff)->get(route('admin.warehouses.show', $warehouse))
             ->assertDontSee('Delete selected items')
             ->assertDontSee('Delete all warehouse items');
@@ -751,7 +739,7 @@ class InventoryItemControllerTest extends TestCase
 
     public function test_inventory_and_warehouse_tables_include_right_side_detail_drawer_payload(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $warehouse = WarehouseLocation::factory()->create(['name' => 'Marikina']);
         $item = InventoryItem::create([
             'tag_number' => 'TAG-DRAWER-01',

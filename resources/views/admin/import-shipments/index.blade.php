@@ -10,6 +10,8 @@
 
 @section('content')
     @php
+        $permissions = app(\App\Support\RbacPermissionService::class);
+        $user = Auth::user();
         $sectionTitles = [
             'shipments' => 'Shipments & Bills of Lading',
             'customs' => 'Customs Clearance',
@@ -23,7 +25,7 @@
                 <h1 class="text-[20px] font-semibold text-slate-900">{{ $sectionTitles[$section] }}</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Track shipment documents, customs progress, and PHP landed costs before receiving into inventory.</p>
             </div>
-            @if (Auth::user()->canManageImports())
+            @if ($permissions->can($user, 'import_shipments', 'create'))
                 <a href="{{ route('admin.import-shipments.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Import Entry</a>
             @endif
         </div>

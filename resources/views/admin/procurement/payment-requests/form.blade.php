@@ -72,7 +72,7 @@
             </div>
             <div class="flex justify-end gap-2">
                 <a href="{{ $document->exists ? route('admin.procurement.payment-requests.show', $document) : route('admin.procurement.payment-requests.index') }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Cancel</a>
-                <button data-payment-submit class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">Save draft</button>
+                <button data-payment-submit data-rbac-module="payment_requests" data-rbac-action="{{ $document->exists ? 'edit' : 'create' }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">Save draft</button>
             </div>
         </form>
     </div>

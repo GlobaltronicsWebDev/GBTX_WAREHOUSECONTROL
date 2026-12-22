@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Middleware\AuditRequests;
+use App\Http\Middleware\AuthorizeRbacRoute;
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureCanManageCredentials;
 use App\Http\Middleware\EnsureCanManageSettings;
+use App\Http\Middleware\EnsureRbacAdmin;
+use App\Http\Middleware\RequireRbacPermission;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'credentials.manage' => EnsureCanManageCredentials::class,
             'settings.manage' => EnsureCanManageSettings::class,
+            'account.active' => EnsureActiveUser::class,
+            'rbac.admin' => EnsureRbacAdmin::class,
+            'rbac.route' => AuthorizeRbacRoute::class,
+            'rbac.permission' => RequireRbacPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -6,7 +6,7 @@ use App\Models\InventoryItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
 use App\Models\SrfRequisition;
-use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -14,9 +14,15 @@ class PurchaseOrderControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_order_index_and_create_form_render(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
 
         $this->actingAs($user)
             ->get(route('admin.procurement.purchase-orders.index'))
@@ -30,7 +36,7 @@ class PurchaseOrderControllerTest extends TestCase
 
     public function test_order_form_displays_inventory_search_and_saves_the_selected_catalog_item(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $inventoryItem = InventoryItem::factory()->create([
             'po_sku_number' => 'PICKER-SKU-01',
             'item_description' => 'Picker test panel',
@@ -64,7 +70,7 @@ class PurchaseOrderControllerTest extends TestCase
 
     public function test_srf_selection_prefills_every_item_and_the_created_order_keeps_the_link(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $inventoryItem = InventoryItem::factory()->create();
         $this->createSrfItem('SRF-9001', 'LED panel', 4, $inventoryItem->id);
         $this->createSrfItem('SRF-9001', 'Mounting frame', 2, $inventoryItem->id);
@@ -105,7 +111,7 @@ class PurchaseOrderControllerTest extends TestCase
 
     public function test_order_show_displays_linked_srf_and_lines(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = new PurchaseOrder([
             'supplier_name' => 'Example Supplier',
             'srf_number' => 'SRF-9002',

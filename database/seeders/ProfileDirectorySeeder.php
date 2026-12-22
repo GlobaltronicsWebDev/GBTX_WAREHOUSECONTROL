@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Company;
 use App\Models\Department;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class ProfileDirectorySeeder extends Seeder
@@ -19,6 +18,7 @@ class ProfileDirectorySeeder extends Seeder
             'Admin',
             'IT',
             'Logistics and Warehouse',
+            'Importation',
             'Sales',
             'TSD',
             'DBE',

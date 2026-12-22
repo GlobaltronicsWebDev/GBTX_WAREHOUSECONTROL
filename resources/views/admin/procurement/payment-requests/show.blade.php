@@ -53,13 +53,13 @@
         </section>
         <div class="flex flex-wrap gap-2">
             @if ($document->isDraft())
-                <a href="{{ route('admin.procurement.payment-requests.edit', $document) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
-                <form method="POST" action="{{ route('admin.procurement.payment-requests.submit', $document) }}">@csrf<button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit</button></form>
+                <a href="{{ route('admin.procurement.payment-requests.edit', $document) }}" data-rbac-module="payment_requests" data-rbac-action="edit" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
+                <form method="POST" action="{{ route('admin.procurement.payment-requests.submit', $document) }}">@csrf<button data-rbac-module="payment_requests" data-rbac-action="create" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Submit</button></form>
             @elseif ($document->status === 'submitted' && auth()->user()?->canApproveProcurement())
-                <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="approved"><button class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Approve</button></form>
-                <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="rejected"><button class="rounded-sm bg-rose-600 px-3 py-2 text-[12px] font-medium text-white">Reject</button></form>
+                <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="approved"><button data-rbac-module="payment_requests" data-rbac-action="approve" class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Approve</button></form>
+                <form method="POST" action="{{ route('admin.procurement.payment-requests.decide', $document) }}">@csrf<input type="hidden" name="decision" value="rejected"><button data-rbac-module="payment_requests" data-rbac-action="approve" class="rounded-sm bg-rose-600 px-3 py-2 text-[12px] font-medium text-white">Reject</button></form>
             @elseif ($document->status === 'approved')
-                <form method="POST" action="{{ route('admin.procurement.payment-requests.pay', $document) }}">@csrf<button class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Mark paid</button></form>
+                <form method="POST" action="{{ route('admin.procurement.payment-requests.pay', $document) }}">@csrf<button data-rbac-module="payment_requests" data-rbac-action="approve" class="rounded-sm bg-emerald-600 px-3 py-2 text-[12px] font-medium text-white">Mark paid</button></form>
             @endif
             <a href="{{ route('admin.procurement.payment-requests.index') }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Back to payment requests</a>
         </div>

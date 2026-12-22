@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WarehouseLocation;
 use App\Observers\AuditObserver;
 use App\Support\AuditCascade;
+use App\Support\RbacPermissionService;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -124,13 +125,16 @@ class AppServiceProvider extends ServiceProvider
                         ->where('is_read', false)
                         ->count();
                     $user = Auth::user();
-                    $pendingSrfApprovals = $user instanceof User && $user->canApproveSrf()
-                        ? SrfRequisition::whereIn('status', ['pending', 'for_approval'])
-                            ->latest()
-                            ->get()
-                            ->unique('srf_number')
-                            ->take(5)
-                            ->values()
+                    $permissions = app(RbacPermissionService::class);
+                    $canReviewSrfs = $user instanceof User
+                        && ($permissions->can($user, 'approved_srfs', 'approve')
+                            || $permissions->can($user, 'approved_srfs', 'edit'));
+                    $pendingSrfQuery = SrfRequisition::whereIn('status', ['pending', 'for_approval']);
+                    if ($user instanceof User && $permissions->scope($user, 'approved_srfs') === 'OWN') {
+                        $pendingSrfQuery->where('user_id', $user->id);
+                    }
+                    $pendingSrfApprovals = $canReviewSrfs
+                        ? $pendingSrfQuery->latest()->get()->unique('srf_number')->take(5)->values()
                         : collect();
 
                     $threshold = now()->subMinutes(5)->timestamp;
@@ -175,11 +179,17 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('layouts.operations-dashboard', function ($view) {
+            $user = Auth::user();
+            $locationIds = $user instanceof User
+                ? app(RbacPermissionService::class)->accessibleWarehouseLocationIds($user, 'warehouse_branches')
+                : [];
+
             $view->with(
                 'warehouseNavigationLocations',
                 WarehouseLocation::query()
                     ->where('is_active', true)
                     ->where('navigation_enabled', true)
+                    ->when($locationIds !== null, fn ($query) => $query->whereIn('id', $locationIds))
                     ->orderBy('id')
                     ->get(),
             );

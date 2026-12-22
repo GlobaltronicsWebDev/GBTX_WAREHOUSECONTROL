@@ -10,8 +10,10 @@ use App\Models\InventoryItem;
 use App\Models\Project;
 use App\Models\PurchaseOrder;
 use App\Support\ImportShipmentWriter;
-use Illuminate\Http\RedirectResponse;
+use App\Support\RbacPermissionService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -21,7 +23,7 @@ use Throwable;
 
 class ImportShipmentController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, RbacPermissionService $permissions): View
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -34,7 +36,7 @@ class ImportShipmentController extends Controller
         $status = $filters['status'] ?? '';
         $section = $filters['section'] ?? 'shipments';
 
-        $shipments = ImportShipment::query()
+        $query = ImportShipment::query()
             ->with('project')
             ->withCount(['lines', 'costs'])
             ->withSum('costs', 'amount_php')
@@ -51,9 +53,21 @@ class ImportShipmentController extends Controller
             ->when($section === 'customs', fn ($query) => $query->where('status', 'customs_clearance'))
             ->when($section === 'costing', fn ($query) => $query->whereIn('status', ['customs_clearance', 'cleared']))
             ->when($section === 'brokerage', fn ($query) => $query->whereHas('costs', fn ($costQuery) => $costQuery
-                ->whereIn('category', ['customs_duty', 'brokerage']))
-            )
-            ->orderByDesc('created_at')
+                ->whereIn('category', ['customs_duty', 'brokerage'])));
+
+        if ($permissions->scope($request->user(), 'import_shipments') === 'OWN') {
+            $query->where('created_by', $request->user()->id);
+        }
+        $locationIds = $permissions->accessibleWarehouseLocationIds($request->user(), 'import_shipments');
+        if ($locationIds !== null) {
+            $query->whereHas('lines.inventoryItem', fn ($items) => $items->whereIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines.inventoryItem', fn ($items) => $items
+                    ->whereNull('warehouse_location_id')
+                    ->orWhereNotIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines', fn ($lines) => $lines->whereDoesntHave('inventoryItem'));
+        }
+
+        $shipments = $query->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
@@ -63,7 +77,6 @@ class ImportShipmentController extends Controller
 
     public function create(Request $request): View
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $shipment = new ImportShipment([
             'project_id' => Project::query()->find($request->integer('project_id'))?->id,
             'currency_code' => 'USD',
@@ -78,7 +91,6 @@ class ImportShipmentController extends Controller
 
     public function searchInventoryItems(Request $request): JsonResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $validated = $request->validate(['search' => ['required', 'string', 'max:100']]);
         $items = InventoryItem::query()
             ->with('warehouseLocation:id,name')
@@ -103,7 +115,6 @@ class ImportShipmentController extends Controller
 
     public function store(Request $request, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $shipment = $writer->create($this->validateShipment($request), $request->user()->id);
 
         return redirect()->route('admin.import-shipments.show', $shipment)
@@ -128,7 +139,6 @@ class ImportShipmentController extends Controller
 
     public function edit(Request $request, ImportShipment $importShipment): View
     {
-        abort_unless($request->user()->canManageImports(), 403);
         abort_unless($importShipment->status === ImportShipment::STATUS_DRAFT, 409);
 
         return view('admin.import-shipments.form', [
@@ -139,7 +149,6 @@ class ImportShipmentController extends Controller
 
     public function update(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $writer->updateDraft($importShipment, $this->validateShipment($request), $request->user()->id);
 
         return redirect()->route('admin.import-shipments.show', $importShipment)
@@ -148,7 +157,6 @@ class ImportShipmentController extends Controller
 
     public function addCost(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $validated = $request->validate([
             'category' => ['required', Rule::in(['freight', 'insurance', 'customs_duty', 'brokerage', 'port_charges', 'other'])],
             'description' => ['required', 'string', 'max:255'],
@@ -165,7 +173,6 @@ class ImportShipmentController extends Controller
         ImportShipmentCost $cost,
         ImportShipmentWriter $writer,
     ): RedirectResponse {
-        abort_unless($request->user()->canManageImports(), 403);
         abort_unless($cost->import_shipment_id === $importShipment->id, 404);
         $writer->deleteCost($importShipment, $cost->id, $request->user()->id);
 
@@ -174,7 +181,6 @@ class ImportShipmentController extends Controller
 
     public function uploadDocument(Request $request, ImportShipment $importShipment): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports() || $request->user()->canReceiveImportShipments(), 403);
         $validated = $request->validate([
             'kind' => ['required', Rule::in([
                 'bill_of_lading', 'commercial_invoice', 'packing_list', 'customs_declaration', 'proof_of_payment', 'other',
@@ -215,7 +221,6 @@ class ImportShipmentController extends Controller
 
     public function dispatch(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $writer->dispatch($importShipment, $request->user()->id);
 
         return back()->with('status', 'Shipment marked in transit.');
@@ -223,7 +228,6 @@ class ImportShipmentController extends Controller
 
     public function markArrived(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $validated = $request->validate(['arrival_date' => ['required', 'date']]);
         $writer->markArrived($importShipment, $validated['arrival_date'], $request->user()->id);
 
@@ -232,7 +236,6 @@ class ImportShipmentController extends Controller
 
     public function startCustoms(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $validated = $request->validate([
             'customs_reference' => ['required', 'string', 'max:100'],
             'customs_filed_at' => ['required', 'date'],
@@ -244,7 +247,6 @@ class ImportShipmentController extends Controller
 
     public function clearCustoms(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canManageImports(), 403);
         $validated = $request->validate(['customs_cleared_at' => ['required', 'date']]);
         $writer->clearCustoms($importShipment, $validated['customs_cleared_at'], $request->user()->id);
 
@@ -253,7 +255,6 @@ class ImportShipmentController extends Controller
 
     public function receive(Request $request, ImportShipment $importShipment, ImportShipmentWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()->canReceiveImportShipments(), 403);
         $validated = $request->validate(['received_by' => ['required', 'string', 'max:100']]);
         $transaction = $writer->receive($importShipment, $validated['received_by'], $request->user()->id);
 
@@ -262,7 +263,7 @@ class ImportShipmentController extends Controller
     }
 
     /**
-     * @return array{projects: \Illuminate\Database\Eloquent\Collection, purchaseOrders: \Illuminate\Database\Eloquent\Collection, inventoryItems: \Illuminate\Database\Eloquent\Collection}
+     * @return array{projects: Collection, purchaseOrders: Collection, inventoryItems: Collection}
      */
     private function formOptions(Request $request, ?ImportShipment $shipment = null): array
     {

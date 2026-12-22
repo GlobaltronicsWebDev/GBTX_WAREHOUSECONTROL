@@ -3,9 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Project;
-use App\Models\Role;
 use App\Models\SrfRequisition;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,10 +13,15 @@ class ProjectControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_project_manager_can_create_and_review_a_project(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::factory()->create(['slug' => 'warehouse-admin']));
+        $user = $this->userWithRbacRole('PROJECTS');
 
         $response = $this->actingAs($user)->post(route('admin.projects.store'), [
             'code' => 'prj-501',
@@ -62,8 +67,7 @@ class ProjectControllerTest extends TestCase
 
     public function test_srf_created_from_project_form_keeps_project_link_and_project_details(): void
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::factory()->create(['slug' => 'warehouse-admin']));
+        $user = $this->userWithRbacRole('PROJECTS');
         $project = Project::query()->create([
             'code' => 'PRJ-SRF-1',
             'name' => 'Linked project name',

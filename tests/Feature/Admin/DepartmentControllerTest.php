@@ -4,7 +4,9 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Department;
 use App\Models\Role;
+use App\Models\RolePermission;
 use App\Models\User;
+use App\Support\RbacPermissionService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,6 +25,14 @@ class DepartmentControllerTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
+        $this->assertTrue((bool) $admin->is_active);
+        $this->assertSame('ADMIN', app(RbacPermissionService::class)->roleForUser($admin)?->code);
+        $this->assertSame(1, RolePermission::query()
+            ->where('role_id', app(RbacPermissionService::class)->roleForUser($admin)?->id)
+            ->whereHas('module', fn ($query) => $query->where('slug', 'settings_users_roles'))
+            ->where('can_create', true)
+            ->count());
+        $this->assertTrue(app(RbacPermissionService::class)->can($admin, 'settings_users_roles', 'create'));
 
         $response = $this->actingAs($admin)->post(route('admin.settings.departments.store'), [
             'name' => 'MIS',

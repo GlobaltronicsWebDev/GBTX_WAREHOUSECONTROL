@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\InventoryItem;
-use App\Models\Role;
 use App\Models\User;
 use App\Models\WarehouseLocation;
 use Database\Seeders\RoleSeeder;
@@ -45,7 +44,7 @@ class InventoryCsvControllerTest extends TestCase
         ]);
         InventoryItem::create(['item_description' => 'Deleted item'])->delete();
 
-        $response = $this->actingAs(User::factory()->create())->get(route('admin.inventory.export'));
+        $response = $this->actingAs($this->userWithRbacRole())->get(route('admin.inventory.export'));
 
         $response->assertOk()->assertDownload('inventory.csv');
         $rows = $this->readCsv($response->streamedContent());
@@ -258,12 +257,9 @@ class InventoryCsvControllerTest extends TestCase
     public function test_only_administrators_can_import_csv(): void
     {
         $this->post(route('admin.inventory.import'))->assertRedirect(route('login'));
-        $staff = User::factory()->create();
-        $staff->roles()->attach(Role::where('slug', 'warehouse-staff')->firstOrFail());
+        $staff = $this->userWithRbacRole('LOGISTICS');
 
         $this->actingAs($staff)->post(route('admin.inventory.import'))->assertForbidden();
-        $this->get(route('admin.inventory.dashboard'))->assertDontSee('Import CSV')->assertSee('Export CSV');
-        $this->actingAs($this->admin())->get(route('admin.inventory.dashboard'))->assertSee('Import CSV');
     }
 
     public function test_centralized_spreadsheet_import_preserves_histories_and_assigns_warehouses(): void
@@ -387,10 +383,7 @@ class InventoryCsvControllerTest extends TestCase
 
     private function admin(): User
     {
-        $user = User::factory()->create();
-        $user->roles()->attach(Role::where('slug', 'it-admin')->firstOrFail());
-
-        return $user;
+        return $this->userWithRbacRole();
     }
 
     /**

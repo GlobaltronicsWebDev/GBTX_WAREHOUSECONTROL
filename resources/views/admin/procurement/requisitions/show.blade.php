@@ -45,14 +45,14 @@
                 </tbody>
             </table>
         </div>
-        @if (auth()->user()?->canApproveSrf() && in_array($first->status, ['pending', 'for_approval'], true))
+        @if (app(\App\Support\RbacPermissionService::class)->can(auth()->user(), 'approved_srfs', 'edit') && in_array($first->status, ['pending', 'for_approval'], true))
             <div class="flex flex-wrap gap-2">
                 @foreach (['approved' => 'Approve', 'declined' => 'Decline', 'on_hold' => 'Hold'] as $decision => $label)
                     <form method="POST" action="{{ route('admin.operations.installation.srf.verify', $first) }}">
                         @csrf
                         <input type="hidden" name="decision" value="{{ $decision }}">
                         <input type="hidden" name="return_to" value="procurement">
-                        <button class="rounded-sm px-3 py-2 text-[12px] font-medium text-white {{ $decision === 'approved' ? 'bg-emerald-600' : ($decision === 'declined' ? 'bg-rose-600' : 'bg-amber-600') }}">{{ $label }}</button>
+                        <button data-rbac-module="approved_srfs" data-rbac-action="edit" class="rounded-sm px-3 py-2 text-[12px] font-medium text-white {{ $decision === 'approved' ? 'bg-emerald-600' : ($decision === 'declined' ? 'bg-rose-600' : 'bg-amber-600') }}">{{ $label }}</button>
                     </form>
                 @endforeach
             </div>

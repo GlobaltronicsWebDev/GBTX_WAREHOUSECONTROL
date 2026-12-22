@@ -8,6 +8,7 @@ use App\Models\InventoryItem;
 use App\Models\WarehouseLocation;
 use App\Support\InventoryItemValidator;
 use App\Support\InventoryItemWriter;
+use App\Support\RbacPermissionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,10 +22,14 @@ class InventoryItemController extends Controller
 {
     private const PAGE_SIZE = 25;
 
+    public function __construct(private readonly RbacPermissionService $permissions) {}
+
     public function dashboard(): View
     {
         $unitExpression = "UPPER(TRIM(COALESCE(unit_of_measurement, '')))";
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds(auth()->user(), 'inventory_dashboard');
         $countsByUnit = InventoryItem::query()
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('warehouse_location_id', $locationIds))
             ->toBase()
             ->selectRaw($unitExpression.' as unit')
             ->selectRaw('COUNT(*) as total')
@@ -60,6 +65,7 @@ class InventoryItemController extends Controller
         $warehouseLocations = WarehouseLocation::query()
             ->where('is_active', true)
             ->where('navigation_enabled', true)
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('id', $locationIds))
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -105,6 +111,7 @@ class InventoryItemController extends Controller
 
     private function itemForm(?InventoryItem $item = null): View
     {
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds(auth()->user(), 'item_entry');
         $warehouseLocations = WarehouseLocation::query()
             ->where(function ($query) use ($item): void {
                 $query->where(function ($query): void {
@@ -115,6 +122,7 @@ class InventoryItemController extends Controller
                     $query->orWhere('id', $item->warehouse_location_id);
                 }
             })
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('id', $locationIds))
             ->orderBy('name')
             ->get();
         $unitOfMeasurementLocked = $item?->stockTransactionLines()->exists() ?? false;
@@ -151,8 +159,6 @@ class InventoryItemController extends Controller
 
     public function destroy(Request $request, InventoryItem $inventory): RedirectResponse
     {
-        abort_unless($request->user()->canDeleteInventoryItems(), 403);
-
         abort_unless($inventory->delete(), 500, 'The inventory item could not be deleted.');
 
         return back()->with('status', 'Inventory item deleted successfully.');
@@ -160,8 +166,6 @@ class InventoryItemController extends Controller
 
     public function destroySelected(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->canDeleteInventoryItems(), 403);
-
         $validated = $request->validate([
             'search' => ['nullable', 'string'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -197,7 +201,10 @@ class InventoryItemController extends Controller
     /** @return Builder<InventoryItem> */
     private function inventoryListQuery(Request $request): Builder
     {
+        $locationIds = $this->permissions->accessibleWarehouseLocationIds($request->user(), 'inventory_list');
+
         return InventoryItem::query()
+            ->when($locationIds !== null, fn (Builder $query) => $query->whereIn('warehouse_location_id', $locationIds))
             ->matching($request->string('search')->toString())
             ->latest()
             ->orderByDesc('id');

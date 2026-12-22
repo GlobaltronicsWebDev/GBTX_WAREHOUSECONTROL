@@ -43,8 +43,13 @@ class InventorySpreadsheetImporter
     /**
      * @param  resource  $stream
      */
-    public function import($stream, User $user, InventoryItemValidator $validator, InventoryItemWriter $writer): int
-    {
+    public function import(
+        $stream,
+        User $user,
+        InventoryItemValidator $validator,
+        InventoryItemWriter $writer,
+        RbacPermissionService $permissions,
+    ): int {
         for ($record = 2; $record <= 5; $record++) {
             $row = fgetcsv($stream, 0, ',', '"', '');
             if ($row === false || ! mb_check_encoding($row, 'UTF-8')
@@ -80,7 +85,7 @@ class InventorySpreadsheetImporter
             }
             if ($data['item_description'] !== '') {
                 if ($current !== null) {
-                    $this->save($current, $currentRecord, $user, $validator, $writer);
+                    $this->save($current, $currentRecord, $user, $validator, $writer, $permissions);
                     $count++;
                 }
                 $currentRecord = $record;
@@ -93,7 +98,7 @@ class InventorySpreadsheetImporter
             }
         }
         if ($current !== null) {
-            $this->save($current, $currentRecord, $user, $validator, $writer);
+            $this->save($current, $currentRecord, $user, $validator, $writer, $permissions);
             $count++;
         }
         if ($count === 0) {
@@ -180,8 +185,14 @@ class InventorySpreadsheetImporter
         return ['quantity' => $quantity, 'project' => $parts === [] ? null : implode("\n", $parts)];
     }
 
-    private function save(array $data, int $record, User $user, InventoryItemValidator $validator, InventoryItemWriter $writer): void
-    {
+    private function save(
+        array $data,
+        int $record,
+        User $user,
+        InventoryItemValidator $validator,
+        InventoryItemWriter $writer,
+        RbacPermissionService $permissions,
+    ): void {
         try {
             Validator::make($data, [
                 'on_hand' => ['integer', 'min:0', 'max:4294967295'],
@@ -197,6 +208,13 @@ class InventorySpreadsheetImporter
         } catch (ValidationException $exception) {
             $this->fail($record, $exception->validator->errors()->first());
         }
+        if ($permissions->scope($user, 'item_entry') === 'BRANCH') {
+            $branchId = isset($validated['warehouse_location_id'])
+                ? $permissions->branchIdForLocation((int) $validated['warehouse_location_id'])
+                : null;
+            abort_unless($branchId !== null && $permissions->canAccessBranch($user, 'item_entry', $branchId), 403);
+        }
+
         $writer->save(new InventoryItem(['created_by' => $user->id]), $validated);
     }
 

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\UnitOfMeasurement;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryReceipt;
 use App\Models\InventoryItem;
 use App\Support\DeliveryReceiptWriter;
+use App\Support\RbacPermissionService;
 use App\Support\StockTransactionWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,10 +15,20 @@ use Illuminate\View\View;
 
 class DeliveryReceiptController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, RbacPermissionService $permissions): View
     {
+        $locationIds = $permissions->accessibleWarehouseLocationIds($request->user(), 'delivery_receipts');
+        $query = DeliveryReceipt::query()->latest('id');
+        if ($locationIds !== null) {
+            $query->whereHas('lines.inventoryItem', fn ($items) => $items->whereIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines.inventoryItem', fn ($items) => $items
+                    ->whereNull('warehouse_location_id')
+                    ->orWhereNotIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines', fn ($lines) => $lines->whereDoesntHave('inventoryItem'));
+        }
+
         return view('admin.delivery-receipts.index', [
-            'receipts' => DeliveryReceipt::query()->latest('id')->paginate(25),
+            'receipts' => $query->paginate(25),
         ]);
     }
 

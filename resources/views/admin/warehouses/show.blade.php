@@ -4,6 +4,9 @@
 @section('breadcrumb', $selectedSubLocation ? $location->name.' / '.$selectedSubLocation : $location->name)
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
+    @php($canDeleteInventory = $permissions->can(Auth::user(), 'inventory_list', 'delete'))
+    @php($canEditInventory = $permissions->can(Auth::user(), 'inventory_list', 'edit'))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <section class="flex flex-col gap-3 border-b border-[#E5E7EB] pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
@@ -59,7 +62,7 @@
                 @endif
             </form>
 
-            @if ($selectedSubLocation === null && Auth::user()->canDeleteInventoryItems() && $items->total() > 0 && ($items->isNotEmpty() || $search === ''))
+            @if ($selectedSubLocation === null && $canDeleteInventory && $items->total() > 0 && ($items->isNotEmpty() || $search === ''))
                 <div class="flex flex-wrap items-start gap-3 border-b border-[#E5E7EB] px-4 py-3">
                     @if ($items->isNotEmpty())
                         <form id="delete-selected-items" method="POST" action="{{ route('admin.warehouses.inventory.destroy-selected', $location) }}" onsubmit="return confirm('Soft-delete the selected items? They cannot be restored from the application.')">
@@ -115,7 +118,7 @@
                     <table class="min-w-[2200px] w-full border-separate border-spacing-0 text-left text-[11px]">
                         <thead class="sticky top-0 z-10 border-b border-[#E5E7EB] bg-slate-100 text-slate-500">
                             <tr>
-                                @if ($selectedSubLocation === null && Auth::user()->canDeleteInventoryItems())
+                                @if ($selectedSubLocation === null && $canDeleteInventory)
                                     <th rowspan="2" scope="col" class="px-4 py-2">
                                         <input id="select-warehouse-page" type="checkbox" aria-label="Select all items on this page" hidden>
                                     </th>
@@ -157,7 +160,7 @@
                         <tbody class="border-[#E5E7EB] [&>tr]:border-inherit [&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-inherit">
                             @foreach ($items as $item)
                                 <tr data-inventory-detail="{{ json_encode($item->toDetailPayload($location->name)) }}" class="cursor-pointer transition-colors hover:bg-[#F8F9FA]">
-                                    @if ($selectedSubLocation === null && Auth::user()->canDeleteInventoryItems())
+                                    @if ($selectedSubLocation === null && $canDeleteInventory)
                                         <td class="px-4 py-2">
                                             <input type="checkbox" name="items[]" value="{{ $item->id }}" form="delete-selected-items" aria-label="Select {{ $item->item_description }}" data-warehouse-item>
                                         </td>
@@ -185,7 +188,7 @@
                                     @if ($location->inventorySubLocations())
                                         <td class="px-4 py-2">{{ $item->sub_location ?: '—' }}</td>
                                     @endif
-                                    <td class="px-4 py-2">@include('admin.inventory._actions', ['item' => $item, 'allowDelete' => $selectedSubLocation === null])</td>
+                                    <td class="px-4 py-2">@include('admin.inventory._actions', ['item' => $item, 'canDeleteInventory' => $canDeleteInventory, 'canEditInventory' => $canEditInventory, 'allowDelete' => $selectedSubLocation === null])</td>
                                 </tr>
                             @endforeach
                         </tbody>

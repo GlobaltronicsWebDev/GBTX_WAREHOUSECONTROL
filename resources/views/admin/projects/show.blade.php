@@ -4,6 +4,7 @@
 @section('breadcrumb', 'Projects / '.$project->code)
 
 @section('content')
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3">
             <div>
@@ -11,7 +12,7 @@
                 <h1 class="mt-1 text-[20px] font-semibold text-slate-900">{{ $project->name }}</h1>
                 <p class="mt-1 text-[12px] text-slate-500">{{ $project->client ?: 'No client recorded' }}</p>
             </div>
-            @if (Auth::user()->canManageProjects())
+            @if ($permissions->can(Auth::user(), 'projects', 'edit'))
                 <a href="{{ route('admin.projects.edit', $project) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] font-medium text-slate-700 hover:bg-[#F8F9FA]">Edit Project</a>
             @endif
         </div>
@@ -31,7 +32,7 @@
         <section class="overflow-x-auto border border-[#E5E7EB] bg-white">
             <div class="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2">
                 <h2 class="text-[13px] font-semibold">Import Shipments</h2>
-                @if (Auth::user()->canManageImports())
+                @if ($permissions->can(Auth::user(), 'import_shipments', 'create'))
                     <a href="{{ route('admin.import-shipments.create', ['project_id' => $project->id]) }}" class="text-[11px] font-medium text-[#2563EB] hover:underline">Create import</a>
                 @endif
             </div>

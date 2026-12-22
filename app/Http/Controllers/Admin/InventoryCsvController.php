@@ -8,6 +8,7 @@ use App\Models\WarehouseLocation;
 use App\Support\InventoryItemValidator;
 use App\Support\InventoryItemWriter;
 use App\Support\InventorySpreadsheetImporter;
+use App\Support\RbacPermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,9 +63,11 @@ class InventoryCsvController extends Controller
         'location', 'sub_location', 'reservation_project_details', 'history_project', 'status_particular', 'remarks',
     ];
 
-    public function export(): StreamedResponse
+    public function export(Request $request, RbacPermissionService $permissions): StreamedResponse
     {
-        return response()->streamDownload(function (): void {
+        $locationIds = $permissions->accessibleWarehouseLocationIds($request->user(), 'inventory_list');
+
+        return response()->streamDownload(function () use ($locationIds): void {
             $stream = fopen('php://output', 'w');
             if ($stream === false) {
                 throw new RuntimeException('Unable to open CSV output.');
@@ -73,34 +76,46 @@ class InventoryCsvController extends Controller
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, array_column(self::COLUMNS, 0), ',', '"', '');
             fputcsv($stream, array_column(self::COLUMNS, 1), ',', '"', '');
-            InventoryItem::query()->with(['histories', 'warehouseLocation'])->orderBy('id')->chunkById(200, function ($items) use ($stream): void {
-                foreach ($items as $item) {
-                    $data = $item->only(array_keys(self::COLUMNS));
-                    $data['date_received'] = $item->date_received?->format('Y-m-d');
-                    $data['location'] = $item->warehouseLocation?->name ?? $item->location;
-                    $data['history_qty'] = $item->histories->first()?->quantity;
-                    $data['history_project'] = $item->histories->first()?->project;
-                    $data['additional_histories'] = json_encode($item->histories->skip(1)->map(fn ($history) => [
-                        'quantity' => $history->quantity,
-                        'project' => $history->project,
-                    ])->values()->all(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-                    $data['csv_format'] = 'spreadsheet-safe-v1';
-                    foreach (self::TEXT_FIELDS as $field) {
-                        $value = $data[$field] ?? '';
-                        if (is_string($value) && preg_match('/^(?:[\'\t\r\n]|[ \t\r\n]*[=+\-@])/', $value)) {
-                            $data[$field] = "'".$value;
+            InventoryItem::query()
+                ->when($locationIds !== null, fn ($query) => $query->whereIn('warehouse_location_id', $locationIds))
+                ->with(['histories', 'warehouseLocation'])->orderBy('id')->chunkById(200, function ($items) use ($stream): void {
+                    foreach ($items as $item) {
+                        $data = $item->only(array_keys(self::COLUMNS));
+                        $data['date_received'] = $item->date_received?->format('Y-m-d');
+                        $data['location'] = $item->warehouseLocation?->name ?? $item->location;
+                        $data['history_qty'] = $item->histories->first()?->quantity;
+                        $data['history_project'] = $item->histories->first()?->project;
+                        $data['additional_histories'] = json_encode($item->histories->skip(1)->map(fn ($history) => [
+                            'quantity' => $history->quantity,
+                            'project' => $history->project,
+                        ])->values()->all(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                        $data['csv_format'] = 'spreadsheet-safe-v1';
+                        foreach (['on_hand', 'total_on_hand', 'available_qty', 'reservation_qty', 'original_qty', 'status_qty'] as $field) {
+                            $data[$field] ??= 0;
                         }
+                        foreach (['per_panel_sqm', 'total_available_sqm', 'available_sqm'] as $field) {
+                            $data[$field] ??= '0.00';
+                        }
+                        foreach (self::TEXT_FIELDS as $field) {
+                            $value = $data[$field] ?? '';
+                            if (is_string($value) && preg_match('/^(?:[\'\t\r\n]|[ \t\r\n]*[=+\-@])/', $value)) {
+                                $data[$field] = "'".$value;
+                            }
+                        }
+                        fputcsv($stream, array_map(fn ($field) => $data[$field] ?? '', array_keys(self::COLUMNS)), ',', '"', '');
                     }
-                    fputcsv($stream, array_map(fn ($field) => $data[$field] ?? '', array_keys(self::COLUMNS)), ',', '"', '');
-                }
-            });
+                });
             fclose($stream);
         }, 'inventory.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function import(Request $request, InventoryItemValidator $itemValidator, InventoryItemWriter $writer, InventorySpreadsheetImporter $spreadsheetImporter): RedirectResponse
-    {
-        abort_unless($request->user()->isAdmin(), 403);
+    public function import(
+        Request $request,
+        InventoryItemValidator $itemValidator,
+        InventoryItemWriter $writer,
+        InventorySpreadsheetImporter $spreadsheetImporter,
+        RbacPermissionService $permissions,
+    ): RedirectResponse {
         $request->validate(['csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
 
         $stream = fopen($request->file('csv_file')->getRealPath(), 'r');
@@ -119,9 +134,9 @@ class InventoryCsvController extends Controller
                 throw ValidationException::withMessages(['csv_file' => 'Invalid CSV columns. Download the inventory CSV and use its column headers.']);
             }
 
-            $count = DB::transaction(function () use ($stream, $request, $itemValidator, $writer, $legacy, $spreadsheet, $spreadsheetImporter): int {
+            $count = DB::transaction(function () use ($stream, $request, $itemValidator, $writer, $legacy, $spreadsheet, $spreadsheetImporter, $permissions): int {
                 if ($spreadsheet) {
-                    return $spreadsheetImporter->import($stream, $request->user(), $itemValidator, $writer);
+                    return $spreadsheetImporter->import($stream, $request->user(), $itemValidator, $writer, $permissions);
                 }
                 $record = $legacy ? 1 : 2;
                 $imported = 0;
@@ -191,6 +206,7 @@ class InventoryCsvController extends Controller
                             if ($item === null) {
                                 throw ValidationException::withMessages(['id' => 'Item ID was not found or has been deleted.']);
                             }
+                            abort_unless($permissions->can($request->user(), 'item_entry', 'edit'), 403);
                         }
                         if (! isset($data['unit_of_measurement']) || trim((string) $data['unit_of_measurement']) === '') {
                             $data['unit_of_measurement'] = $item?->unit_of_measurement ?? 'PCS';
@@ -202,6 +218,15 @@ class InventoryCsvController extends Controller
                             }
                         }
                         $validated = $itemValidator->validate($data, $item, true);
+                        if ($permissions->scope($request->user(), 'item_entry') === 'BRANCH') {
+                            $branchId = isset($validated['warehouse_location_id'])
+                                ? $permissions->branchIdForLocation((int) $validated['warehouse_location_id'])
+                                : null;
+                            abort_unless(
+                                $branchId !== null && $permissions->canAccessBranch($request->user(), 'item_entry', $branchId),
+                                403,
+                            );
+                        }
                     } catch (ValidationException $exception) {
                         throw ValidationException::withMessages(['csv_file' => "CSV record {$record}: ".$exception->validator->errors()->first()]);
                     }

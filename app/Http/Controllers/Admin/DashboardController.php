@@ -12,6 +12,7 @@ use App\Models\StockTransaction;
 use App\Models\TransactionNotification;
 use App\Models\User;
 use App\Models\WarehouseLocation;
+use App\Support\RbacPermissionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,22 +28,28 @@ class DashboardController extends Controller
         'ariel.moro@globaltronics.net',
     ];
 
-    public function index(): View
+    public function index(RbacPermissionService $permissions): View
     {
-        $srfRequisitions = SrfRequisition::with(['requester', 'verifier'])->latest()->get();
+        $user = Auth::user();
+        $userId = (int) $user->id;
+        $dashboardOwnScope = $permissions->scope($user, 'my_dashboard') === 'OWN';
+        $srfQuery = SrfRequisition::query();
+        if ($dashboardOwnScope) {
+            $srfQuery->where('user_id', $userId);
+        }
+        $srfRequisitions = $srfQuery->with(['requester', 'verifier'])->latest()->get();
         $groupedSrfRequisitions = $srfRequisitions->groupBy('srf_number');
 
         $maxSequence = 956;
-        foreach ($srfRequisitions->pluck('srf_number') as $number) {
+        foreach (SrfRequisition::query()->pluck('srf_number') as $number) {
             if (preg_match('/(\d{4})$/', trim($number), $matches)) {
                 $maxSequence = max($maxSequence, (int) $matches[1]);
             }
         }
 
         $distinctSrfCount = $groupedSrfRequisitions->count();
-        $user = Auth::user();
-        $canSearchSrfInventory = $user instanceof User && $this->canSearchSrfInventory($user);
-        $userId = Auth::id();
+        $canSearchSrfInventory = $permissions->can($user, 'master_items', 'view');
+        $canViewUserMetrics = $permissions->can($user, 'settings_users_roles', 'view');
         $ownSrfRequisitions = $srfRequisitions->where('user_id', $userId);
         $srfSuggestions = static fn (string $field) => $ownSrfRequisitions->pluck($field)
             ->filter(fn ($value) => is_string($value) && trim($value) !== '')
@@ -52,14 +59,35 @@ class DashboardController extends Controller
         $notificationRecipients = fn ($query) => $query
             ->whereNull('user_id')
             ->orWhere('user_id', $userId);
+        $projectsQuery = Project::query()->whereNotIn('status', ['completed', 'cancelled']);
+        if ($dashboardOwnScope || $permissions->scope($user, 'projects') === 'OWN') {
+            $projectsQuery->where('created_by', $userId);
+        }
+        $importShipmentsQuery = ImportShipment::query()
+            ->whereIn('status', ['in_transit', 'arrived', 'customs_clearance']);
+        if ($dashboardOwnScope || $permissions->scope($user, 'import_shipments') === 'OWN') {
+            $importShipmentsQuery->where('created_by', $userId);
+        }
+        $dispatchQuery = StockTransaction::query()->where('type', 'out')->whereDate('transaction_date', today());
+        $stockLocationIds = $permissions->accessibleWarehouseLocationIds($user, 'stock_out');
+        if ($stockLocationIds !== null) {
+            $dispatchQuery->whereHas('lines', fn ($query) => $query->whereIn('warehouse_location_id', $stockLocationIds))
+                ->whereDoesntHave('lines', fn ($query) => $query
+                    ->whereNull('warehouse_location_id')
+                    ->orWhereNotIn('warehouse_location_id', $stockLocationIds));
+        }
+        if ($dashboardOwnScope) {
+            $dispatchQuery->where('created_by', $userId);
+        }
+        $warehouseLocationIds = $permissions->accessibleWarehouseLocationIds($user, 'master_items');
 
         return view('admin.dashboard', [
-            'totalUsers' => User::count(),
-            'totalRoles' => Role::count(),
-            'adminCount' => User::whereHas('roles', fn ($query) => $query->whereIn('slug', ['it-admin', 'warehouse-admin']))->count(),
-            'staffCount' => User::whereHas('roles', fn ($query) => $query->where('slug', 'warehouse-staff'))->count(),
-            'technicalCount' => User::whereHas('roles', fn ($query) => $query->whereIn('slug', ['technical', 'technical-staff']))->count(),
-            'recentUsers' => User::with('roles')->latest()->take(6)->get(),
+            'totalUsers' => $canViewUserMetrics ? User::count() : 0,
+            'totalRoles' => $canViewUserMetrics ? Role::query()->whereNotNull('code')->count() : 0,
+            'adminCount' => $canViewUserMetrics ? User::whereHas('role', fn ($query) => $query->where('code', 'ADMIN'))->count() : 0,
+            'staffCount' => $canViewUserMetrics ? User::whereHas('role', fn ($query) => $query->where('code', 'WAREHOUSE'))->count() : 0,
+            'technicalCount' => $canViewUserMetrics ? User::whereHas('role', fn ($query) => $query->where('code', 'PROJECTS'))->count() : 0,
+            'recentUsers' => $canViewUserMetrics ? User::with('role')->latest()->take(6)->get() : collect(),
             'onlineUsersCount' => DB::table('sessions')
                 ->whereNotNull('user_id')
                 ->where('last_activity', '>=', now()->subMinutes(5)->timestamp)
@@ -81,29 +109,30 @@ class DashboardController extends Controller
             'autoSsoNumber' => 'SSO-'.date('Y').'-'.str_pad($distinctSrfCount + 101, 4, '0', STR_PAD_LEFT),
             'srfProjectSuggestions' => $srfSuggestions('project_name'),
             'srfClientSuggestions' => $srfSuggestions('client'),
-            'projects' => Project::query()->whereNotIn('status', ['completed', 'cancelled'])->orderBy('code')->get(['id', 'code', 'name', 'client']),
-            'activeImportShipmentCount' => ImportShipment::query()
-                ->whereIn('status', ['in_transit', 'arrived', 'customs_clearance'])
-                ->count(),
-            'todayDispatchCount' => StockTransaction::query()
-                ->where('type', 'out')
-                ->whereDate('transaction_date', today())
-                ->count(),
+            'projects' => $projectsQuery->orderBy('code')->get(['id', 'code', 'name', 'client']),
+            'activeImportShipmentCount' => $importShipmentsQuery->count(),
+            'todayDispatchCount' => $dispatchQuery->count(),
             'canSearchSrfInventory' => $canSearchSrfInventory,
             'srfWarehouses' => $canSearchSrfInventory
-                ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)->orderBy('name')->get(['id', 'name'])
+                ? WarehouseLocation::query()->where('is_active', true)->where('navigation_enabled', true)
+                    ->when($warehouseLocationIds !== null, fn ($query) => $query->whereIn('id', $warehouseLocationIds))
+                    ->orderBy('name')->get(['id', 'name'])
                 : collect(),
         ]);
     }
 
-    public function searchSrfItems(Request $request): JsonResponse
+    public function searchSrfItems(Request $request, RbacPermissionService $permissions): JsonResponse
     {
-        abort_unless($request->user() instanceof User && $this->canSearchSrfInventory($request->user()), 403);
+        abort_unless($permissions->can($request->user(), 'master_items', 'view'), 403);
 
         $validated = $request->validate([
             'warehouse' => ['required', 'integer', Rule::exists('warehouse_locations', 'id')->where('is_active', true)->where('navigation_enabled', true)],
             'search' => ['required', 'string', 'max:100'],
         ]);
+        $branchId = $permissions->branchIdForLocation((int) $validated['warehouse']);
+        if ($permissions->scope($request->user(), 'master_items') === 'BRANCH') {
+            abort_unless($branchId !== null && $permissions->canAccessBranch($request->user(), 'master_items', $branchId), 403);
+        }
 
         $items = InventoryItem::query()
             ->where('warehouse_location_id', $validated['warehouse'])
@@ -119,31 +148,23 @@ class DashboardController extends Controller
         ]);
     }
 
-    private function canSearchSrfInventory(User $user): bool
-    {
-        return $user->isTechnical() || $user->roles()->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])->exists();
-    }
-
-    public function reports(): View
+    public function reports(RbacPermissionService $permissions): View
     {
         $user = Auth::user();
         $srfQuery = SrfRequisition::query();
-
-        $canViewWarehouseOperations = $user instanceof User && $user->roles()
-            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
-            ->exists();
-
-        if (! $canViewWarehouseOperations) {
+        $transactionQuery = StockTransaction::query();
+        if ($permissions->scope($user, 'reports') === 'OWN') {
             $srfQuery->where('user_id', $user->id);
+            $transactionQuery->where('created_by', $user->id);
         }
 
         return view('admin.reports.index', [
             'srfCount' => $srfQuery->distinct('srf_number')->count('srf_number'),
-            'stockTransactionCount' => StockTransaction::query()->count(),
+            'stockTransactionCount' => $transactionQuery->count(),
         ]);
     }
 
-    public function transactionReport(Request $request): View
+    public function transactionReport(Request $request, RbacPermissionService $permissions): View
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -155,12 +176,7 @@ class DashboardController extends Controller
         ]);
         $user = Auth::user();
         $query = SrfRequisition::query();
-
-        $canViewWarehouseOperations = $user instanceof User && $user->roles()
-            ->whereIn('slug', ['it-admin', 'warehouse-admin', 'warehouse-staff'])
-            ->exists();
-
-        if (! $canViewWarehouseOperations) {
+        if ($permissions->scope($user, 'reports') === 'OWN') {
             $query->where('user_id', $user->id);
         }
 
@@ -186,11 +202,15 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function approvedSrf(Request $request): View
+    public function approvedSrf(Request $request, RbacPermissionService $permissions): View
     {
         $query = SrfRequisition::with(['requester', 'verifier'])
             ->whereIn('status', ['completed', 'verified', 'approved'])
             ->latest();
+
+        if ($permissions->scope($request->user(), 'approved_srfs') === 'OWN') {
+            $query->where('user_id', $request->user()->id);
+        }
 
         if ($search = $request->input('search')) {
             $query->where(function ($query) use ($search) {
@@ -207,22 +227,28 @@ class DashboardController extends Controller
         }
 
         $allApproved = $query->get();
+        $countQuery = SrfRequisition::query()->whereIn('status', ['completed', 'verified', 'approved']);
+        if ($permissions->scope($request->user(), 'approved_srfs') === 'OWN') {
+            $countQuery->where('user_id', $request->user()->id);
+        }
 
         return view('admin.srf.approved', [
             'groupedApproved' => $allApproved->groupBy('srf_number'),
-            'totalApprovedCount' => SrfRequisition::whereIn('status', ['completed', 'verified', 'approved'])
+            'totalApprovedCount' => (clone $countQuery)
                 ->distinct('srf_number')->count('srf_number'),
-            'totalApprovedUnits' => SrfRequisition::whereIn('status', ['completed', 'verified', 'approved'])->sum('quantity'),
+            'totalApprovedUnits' => $countQuery->sum('quantity'),
             'search' => $request->input('search'),
         ]);
     }
 
-    public function srfPdf(string $srfNumber): View
+    public function srfPdf(Request $request, string $srfNumber, RbacPermissionService $permissions): View
     {
         $srfNumber = urldecode($srfNumber);
-        $items = SrfRequisition::with(['requester', 'verifier'])
-            ->where('srf_number', $srfNumber)
-            ->get();
+        $query = SrfRequisition::with(['requester', 'verifier'])->where('srf_number', $srfNumber);
+        if ($permissions->scope($request->user(), 'approved_srfs') === 'OWN') {
+            $query->where('user_id', $request->user()->id);
+        }
+        $items = $query->get();
 
         abort_if($items->isEmpty(), 404, 'Stock Requisition Form not found.');
 
@@ -241,8 +267,6 @@ class DashboardController extends Controller
 
     public function processInstallationSrf(Request $request): RedirectResponse
     {
-        abort_unless($request->user()?->canManageSrf(), 403);
-
         $validated = $request->validate([
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->whereIn('status', ['planning', 'active', 'on_hold'])],
             'client' => ['nullable', 'string', 'max:255'],
@@ -338,8 +362,6 @@ class DashboardController extends Controller
 
     public function verifyInstallationSrf(Request $request, SrfRequisition $srf): RedirectResponse
     {
-        abort_unless($request->user()?->canApproveSrf(), 403);
-
         $validated = $request->validate([
             'decision' => ['nullable', 'string', 'in:approved,declined,on_hold'],
             'verification_notes' => ['nullable', 'string', 'max:500'],

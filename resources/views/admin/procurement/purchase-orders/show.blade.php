@@ -39,14 +39,14 @@
         @endif
         <div class="flex flex-wrap gap-2">
             @if ($document->isDraft())
-                <a href="{{ route('admin.procurement.purchase-orders.edit', $document) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
-                <form method="POST" action="{{ route('admin.procurement.purchase-orders.issue', $document) }}">@csrf<button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Issue order</button></form>
+                <a href="{{ route('admin.procurement.purchase-orders.edit', $document) }}" data-rbac-module="purchase_orders" data-rbac-action="edit" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Edit</a>
+                <form method="POST" action="{{ route('admin.procurement.purchase-orders.issue', $document) }}">@csrf<button data-rbac-module="purchase_orders" data-rbac-action="edit" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">Issue order</button></form>
             @endif
             @if (in_array($document->status, ['draft', 'issued'], true))
-                <form method="POST" action="{{ route('admin.procurement.purchase-orders.cancel', $document) }}">@csrf<button class="rounded-sm border border-rose-200 px-3 py-2 text-[12px] font-medium text-rose-700">Cancel order</button></form>
+                <form method="POST" action="{{ route('admin.procurement.purchase-orders.cancel', $document) }}">@csrf<button data-rbac-module="purchase_orders" data-rbac-action="edit" class="rounded-sm border border-rose-200 px-3 py-2 text-[12px] font-medium text-rose-700">Cancel order</button></form>
             @endif
             @if ($document->status === 'issued')
-                <form method="POST" action="{{ route('admin.procurement.purchase-orders.close', $document) }}">@csrf<button class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Close order</button></form>
+                <form method="POST" action="{{ route('admin.procurement.purchase-orders.close', $document) }}">@csrf<button data-rbac-module="purchase_orders" data-rbac-action="edit" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px]">Close order</button></form>
             @endif
             @if (in_array($document->status, ['issued', 'closed'], true))
                 <a href="{{ route('admin.procurement.payment-requests.create', ['purchase_order' => $document->id]) }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white">New payment request</a>

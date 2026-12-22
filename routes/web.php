@@ -1,28 +1,11 @@
 <?php
 
-use App\Http\Controllers\Admin\AssemblyController;
-use App\Http\Controllers\Admin\AuditLogController;
-use App\Http\Controllers\Admin\BusinessPartnerController;
-use App\Http\Controllers\Admin\CompanyController;
-use App\Http\Controllers\Admin\CredentialController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\DeliveryReceiptController;
-use App\Http\Controllers\Admin\DepartmentController;
-use App\Http\Controllers\Admin\InventoryCsvController;
-use App\Http\Controllers\Admin\InventoryItemController;
-use App\Http\Controllers\Admin\ProfileController;
-use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\StockTransactionController;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\WarehouseDashboardController;
-use App\Http\Controllers\Admin\WarehouseLocationController;
-use App\Mail\MyTestEmail;
+use App\Http\Controllers\Admin\RbacController;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -51,7 +34,7 @@ Route::post('/login', function (Request $request) {
 
     $loginField = filter_var($credentials['username'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
-    if (Auth::attempt([$loginField => $credentials['username'], 'password' => $credentials['password']], $request->boolean('remember'))) {
+    if (Auth::attempt([$loginField => $credentials['username'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
         $request->session()->regenerate();
 
         return redirect()->intended(route('admin.dashboard'))->with('status', 'Authentication successful! Welcome, '.Auth::user()->name);
@@ -151,7 +134,22 @@ Route::post('/email/verification-notification', function (Request $request) {
     return redirect()->route('admin.settings.profile')->with('status', 'A verification email has been sent.');
 })->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
+Route::middleware(['auth', 'account.active'])->prefix('api')->name('api.')->group(function (): void {
+    Route::get('/auth/me/permissions', [RbacController::class, 'mePermissions'])->name('auth.permissions');
 
+    Route::prefix('admin')->name('admin.')->middleware('rbac.permission:settings_users_roles,view')->group(function (): void {
+        Route::get('/roles', [RbacController::class, 'roles'])->name('roles.index');
+        Route::get('/roles/{role}/permissions', [RbacController::class, 'rolePermissions'])->name('roles.permissions');
+        Route::get('/users', [RbacController::class, 'users'])->name('users.index');
+        Route::get('/audit-logs', [RbacController::class, 'auditLogs'])->name('audit-logs.index');
+        Route::put('/roles/{role}/permissions', [RbacController::class, 'updateRolePermissions'])
+            ->middleware('rbac.admin')
+            ->name('roles.permissions.update');
+        Route::patch('/users/{user}/access', [RbacController::class, 'updateUserAccess'])
+            ->middleware('rbac.admin')
+            ->name('users.access.update');
+    });
+});
 
 require __DIR__.'/admin.php';
 require __DIR__.'/setup.php';

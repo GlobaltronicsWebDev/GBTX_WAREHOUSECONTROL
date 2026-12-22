@@ -10,7 +10,7 @@
                 <h1 class="text-[20px] font-semibold text-slate-900">Purchase Orders</h1>
                 <p class="mt-1 text-[12px] text-slate-500">Review supplier orders, SRF links, and order totals.</p>
             </div>
-            <a href="{{ route('admin.procurement.purchase-orders.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Purchase Order</a>
+            <a href="{{ route('admin.procurement.purchase-orders.create') }}" data-rbac-module="purchase_orders" data-rbac-action="create" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] font-medium text-white hover:bg-blue-700">New Purchase Order</a>
         </div>
         <form method="GET">
             <label for="search" class="sr-only">Search purchase orders</label>

@@ -2,11 +2,14 @@
 @section('title', 'Assemblies')
 @section('breadcrumb', 'Inventory / Assemblies')
 @section('content')
-    @php($canDelete = auth()->user()->isAdmin())
+    @php($permissions = app(\App\Support\RbacPermissionService::class))
+    @php($canDelete = $permissions->can(auth()->user(), 'assemblies', 'delete'))
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex items-center justify-between gap-3">
             <h1 class="text-[20px] font-semibold">Assemblies</h1>
-            <a href="{{ route('admin.assemblies.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] text-white">New Assembly</a>
+            @if ($permissions->can(auth()->user(), 'assemblies', 'create'))
+                <a href="{{ route('admin.assemblies.create') }}" class="rounded-sm bg-[#2563EB] px-3 py-2 text-[12px] text-white">New Assembly</a>
+            @endif
         </div>
         <form id="delete-assemblies-form" method="POST" action="{{ route('admin.assemblies.destroy-selected') }}" class="border border-[#E5E7EB] bg-white">
             @csrf

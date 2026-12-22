@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Models\InventoryItem;
 use App\Models\PurchaseRequest;
-use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,9 +13,15 @@ class PurchaseRequestControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_purchase_request_picker_displays_inventory_and_saves_the_selected_item(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $inventoryItem = InventoryItem::factory()->create([
             'po_sku_number' => 'REQUEST-SKU-01',
             'item_description' => 'Request picker fixture',
@@ -70,9 +75,7 @@ class PurchaseRequestControllerTest extends TestCase
             'status' => 'submitted',
         ]);
 
-        $this->seed(RoleSeeder::class);
-        $executive = User::factory()->create();
-        $executive->roles()->attach(Role::where('slug', 'executive')->firstOrFail());
+        $executive = $this->userWithRbacRole('MANAGEMENT');
 
         $this->actingAs($executive)
             ->get(route('admin.procurement.purchase-requests.show', $purchaseRequest))

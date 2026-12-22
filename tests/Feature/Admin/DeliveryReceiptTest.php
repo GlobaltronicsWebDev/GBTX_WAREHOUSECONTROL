@@ -4,8 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Models\DeliveryReceipt;
 use App\Models\InventoryItem;
-use App\Models\User;
 use App\Models\WarehouseLocation;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,9 +13,15 @@ class DeliveryReceiptTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_drafts_use_separate_number_sequences_without_changing_stock(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
 
         foreach (['client', 'internal', 'client'] as $type) {
@@ -37,7 +43,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_draft_can_be_edited_and_release_records_one_stock_out(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem(['available_qty' => 8, 'on_hand' => 10, 'total_on_hand' => 12]);
         $this->actingAs($user)->post(route('admin.delivery-receipts.store'), $this->receiptData($item));
         $receipt = DeliveryReceipt::query()->firstOrFail();
@@ -90,7 +96,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_insufficient_stock_rolls_back_the_entire_release(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $first = $this->inventoryItem();
         $second = $this->inventoryItem();
         $data = $this->receiptData($first);
@@ -112,7 +118,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_draft_validates_products_quantities_and_receipt_type(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
         $data = $this->receiptData($item);
         $data['type'] = 'invalid';
@@ -129,7 +135,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_receipt_type_cannot_be_changed_and_unavailable_items_cannot_be_released(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
         $data = $this->receiptData($item, 'internal');
         $this->actingAs($user)->post(route('admin.delivery-receipts.store'), $data);
@@ -149,7 +155,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_client_and_internal_receipt_views_show_their_distinct_print_fields(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
         $this->actingAs($user)->post(route('admin.delivery-receipts.store'), $this->receiptData($item, 'client'));
         $this->post(route('admin.delivery-receipts.store'), $this->receiptData($item, 'internal'));
@@ -168,7 +174,7 @@ class DeliveryReceiptTest extends TestCase
     {
         $item = $this->inventoryItem();
 
-        $this->actingAs(User::factory()->create())->get(route('admin.delivery-receipts.create'))
+        $this->actingAs($this->userWithRbacRole('LOGISTICS'))->get(route('admin.delivery-receipts.create'))
             ->assertOk()->assertSee('DR to Client')->assertSee('DR Internal')
             ->assertSee('Add Product')->assertSee('Search product')->assertSee($item->item_description)
             ->assertSee('id="receipt-product-results"', false)
@@ -179,7 +185,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_received_by_is_not_shown_on_draft_edits_and_existing_data_is_preserved(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
         $this->actingAs($user)->post(route('admin.delivery-receipts.store'), $this->receiptData($item, 'client'));
         $this->post(route('admin.delivery-receipts.store'), $this->receiptData($item, 'internal'));
@@ -203,7 +209,7 @@ class DeliveryReceiptTest extends TestCase
 
     public function test_unit_changes_after_drafting_require_the_draft_to_be_updated(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole('LOGISTICS');
         $item = $this->inventoryItem();
         $data = $this->receiptData($item);
         $this->actingAs($user)->post(route('admin.delivery-receipts.store'), $data);

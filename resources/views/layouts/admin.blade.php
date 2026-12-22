@@ -206,7 +206,7 @@
                     </div>
 
                     <!-- Admin Credentials (Users, Roles & Clearance) -->
-                    @if (Auth::user()->canManageSettings())
+                    @if (app(\App\Support\RbacPermissionService::class)->can(Auth::user(), 'settings_users_roles', 'view'))
                         <a href="{{ route('admin.settings.credentials') }}" 
                            class="p-2.5 rounded-xl border {{ request()->routeIs('admin.settings.*') || request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*') ? 'bg-blue-50 border-blue-300 text-blue-600 shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600 hover:bg-slate-50' }} transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500" 
                            title="Admin Credentials (User Accounts, Roles & Security)" 
@@ -257,15 +257,17 @@
                         <a href="{{ route('admin.dashboard') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold {{ request()->routeIs('admin.dashboard') ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'text-slate-600 hover:bg-slate-50' }}">
                             <span class="sidebar-text">Dashboard</span>
                         </a>
-                        @if (Auth::user()->canManageSrf())
+                        @if (app(\App\Support\RbacPermissionService::class)->can(Auth::user(), 'requisitions_srf', 'create'))
                             <button type="button" onclick="openSrfFromNavigation(this)" data-srf-create-url="{{ route('admin.dashboard', ['open_srf' => 1]) }}" class="sidebar-item w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
                                 <span class="sidebar-text">Create SRF</span>
                             </button>
                         @endif
-                        <a href="{{ route('admin.srf.approved') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold {{ request()->routeIs('admin.srf.approved') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-600 hover:bg-slate-50' }}">
-                            <span class="sidebar-text">Approved SRFs</span>
-                        </a>
-                        @if (Auth::user()->canManageSettings())
+                        @if (app(\App\Support\RbacPermissionService::class)->can(Auth::user(), 'approved_srfs', 'view'))
+                            <a href="{{ route('admin.srf.approved') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold {{ request()->routeIs('admin.srf.approved') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-600 hover:bg-slate-50' }}">
+                                <span class="sidebar-text">Approved SRFs</span>
+                            </a>
+                        @endif
+                        @if (app(\App\Support\RbacPermissionService::class)->can(Auth::user(), 'settings_users_roles', 'view'))
                             <a href="{{ route('admin.settings.credentials') }}" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
                                 <span class="sidebar-text">Manage accounts &amp; roles</span>
                             </a>

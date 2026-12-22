@@ -7,6 +7,7 @@ use App\Models\InventoryItem;
 use App\Models\PurchaseRequest;
 use App\Models\SrfRequisition;
 use App\Support\ProcurementWriter;
+use App\Support\RbacPermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,36 +15,53 @@ use Illuminate\View\View;
 
 class PurchaseRequestController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, RbacPermissionService $permissions): View
     {
         $search = trim((string) $request->query('search', ''));
+        $query = PurchaseRequest::query()
+            ->with('requester')
+            ->withCount('lines')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('number', 'like', "%{$search}%")
+                        ->orWhere('purpose', 'like', "%{$search}%")
+                        ->orWhere('srf_number', 'like', "%{$search}%")
+                        ->orWhere('department', 'like', "%{$search}%");
+                });
+            });
+        if ($permissions->scope($request->user(), 'purchase_requests') === 'OWN') {
+            $query->where('requested_by', $request->user()->id);
+        }
+        $locationIds = $permissions->accessibleWarehouseLocationIds($request->user(), 'purchase_requests');
+        if ($locationIds !== null) {
+            $query->whereHas('lines.inventoryItem', fn ($items) => $items->whereIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines.inventoryItem', fn ($items) => $items
+                    ->whereNull('warehouse_location_id')
+                    ->orWhereNotIn('warehouse_location_id', $locationIds))
+                ->whereDoesntHave('lines', fn ($lines) => $lines->whereDoesntHave('inventoryItem'));
+        }
 
         return view('admin.procurement.purchase-requests.index', [
-            'requests' => PurchaseRequest::query()
-                ->with('requester')
-                ->withCount('lines')
-                ->when($search !== '', function ($query) use ($search): void {
-                    $query->where(function ($query) use ($search): void {
-                        $query->where('number', 'like', "%{$search}%")
-                            ->orWhere('purpose', 'like', "%{$search}%")
-                            ->orWhere('srf_number', 'like', "%{$search}%")
-                            ->orWhere('department', 'like', "%{$search}%");
-                    });
-                })
-                ->latest('id')
+            'requests' => $query->latest('id')
                 ->paginate(25)
                 ->withQueryString(),
             'search' => $search,
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, RbacPermissionService $permissions): View
     {
         $document = new PurchaseRequest;
         $srfNumber = trim((string) $request->query('srf', ''));
         $srfItems = $srfNumber === ''
             ? collect()
-            : SrfRequisition::query()->where('srf_number', $srfNumber)->orderBy('id')->get();
+            : SrfRequisition::query()
+                ->where('srf_number', $srfNumber)
+                ->when(
+                    $permissions->scope($request->user(), 'requisitions_srf') === 'OWN',
+                    fn ($query) => $query->where('user_id', $request->user()->id),
+                )
+                ->orderBy('id')->get();
 
         if ($srfItems->isNotEmpty() && ! $document->exists) {
             $first = $srfItems->first();
@@ -70,7 +88,7 @@ class PurchaseRequestController extends Controller
         return view('admin.procurement.purchase-requests.form', [
             'document' => $document,
             'lines' => $lines,
-            'inventoryItems' => $this->inventoryItems(),
+            'inventoryItems' => $this->inventoryItems($permissions->accessibleWarehouseLocationIds($request->user(), 'purchase_requests')),
         ]);
     }
 
@@ -89,14 +107,14 @@ class PurchaseRequestController extends Controller
         ]);
     }
 
-    public function edit(PurchaseRequest $purchaseRequest): View
+    public function edit(Request $request, PurchaseRequest $purchaseRequest, RbacPermissionService $permissions): View
     {
         abort_unless($purchaseRequest->isDraft(), 403);
 
         return view('admin.procurement.purchase-requests.form', [
             'document' => $purchaseRequest->load('lines'),
             'lines' => old('lines', $purchaseRequest->lines->toArray()),
-            'inventoryItems' => $this->inventoryItems(),
+            'inventoryItems' => $this->inventoryItems($permissions->accessibleWarehouseLocationIds($request->user(), 'purchase_requests')),
         ]);
     }
 
@@ -118,8 +136,6 @@ class PurchaseRequestController extends Controller
 
     public function decide(Request $request, PurchaseRequest $purchaseRequest, ProcurementWriter $writer): RedirectResponse
     {
-        abort_unless($request->user()?->canApproveProcurement(), 403);
-
         $decision = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected'])],
         ])['decision'];
@@ -149,9 +165,10 @@ class PurchaseRequestController extends Controller
         ]);
     }
 
-    private function inventoryItems()
+    private function inventoryItems(?array $locationIds = null)
     {
         return InventoryItem::query()
+            ->when($locationIds !== null, fn ($query) => $query->whereIn('warehouse_location_id', $locationIds))
             ->orderBy('item_description')
             ->get(['id', 'po_sku_number', 'manufacturer', 'model_pixel_pitch', 'item_description', 'unit_of_measurement']);
     }

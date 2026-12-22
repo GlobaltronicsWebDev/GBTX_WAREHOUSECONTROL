@@ -5,6 +5,8 @@
 
 @section('content')
     @php
+        $permissions = app(\App\Support\RbacPermissionService::class);
+        $user = Auth::user();
         $statusSteps = ['draft', 'in_transit', 'arrived', 'customs_clearance', 'cleared', 'received'];
         $statusLabels = [
             'draft' => 'Draft',
@@ -14,8 +16,12 @@
             'cleared' => 'Cleared',
             'received' => 'Received',
         ];
-        $canManageImports = Auth::user()->canManageImports();
-        $canUploadDocuments = $canManageImports || Auth::user()->canReceiveImportShipments();
+        $canEditShipment = $permissions->can($user, 'import_shipments', 'edit');
+        $canUploadDocuments = $permissions->can($user, 'import_shipments', 'create');
+        $canAddCost = $permissions->can($user, 'landed_costing', 'create');
+        $canDeleteCost = $permissions->can($user, 'landed_costing', 'delete');
+        $canManageCustoms = $permissions->can($user, 'customs_clearance', 'edit');
+        $canReceiveShipment = $permissions->can($user, 'import_shipments', 'edit');
         $totalLandedCosts = (float) $shipment->costs->sum('amount_php');
     @endphp
     <div class="space-y-4 px-3 py-4 sm:px-5">
@@ -27,7 +33,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('admin.import-shipments.index') }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] text-slate-700 hover:bg-[#F8F9FA]">All imports</a>
-                @if ($canManageImports && $shipment->status === \App\Models\ImportShipment::STATUS_DRAFT)
+                @if ($canEditShipment && $shipment->status === \App\Models\ImportShipment::STATUS_DRAFT)
                     <a href="{{ route('admin.import-shipments.edit', $shipment) }}" class="rounded-sm border border-[#E5E7EB] px-3 py-2 text-[12px] font-medium text-slate-700 hover:bg-[#F8F9FA]">Edit draft</a>
                 @endif
             </div>
@@ -93,14 +99,14 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-100 text-left text-[11px]">
-                        <thead class="bg-[#F8F9FA] text-slate-500"><tr><th class="px-2 py-2">Category</th><th class="px-2 py-2">Description</th><th class="px-2 py-2 text-right">PHP</th>@if ($canManageImports && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)<th class="px-2 py-2"></th>@endif</tr></thead>
+                        <thead class="bg-[#F8F9FA] text-slate-500"><tr><th class="px-2 py-2">Category</th><th class="px-2 py-2">Description</th><th class="px-2 py-2 text-right">PHP</th>@if ($canDeleteCost && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)<th class="px-2 py-2"></th>@endif</tr></thead>
                         <tbody class="divide-y divide-[#E5E7EB]">
                             @forelse ($shipment->costs as $cost)
                                 <tr>
                                     <td class="px-2 py-2">{{ str_replace('_', ' ', ucfirst($cost->category)) }}</td>
                                     <td class="px-2 py-2">{{ $cost->description }}</td>
                                     <td class="px-2 py-2 text-right tabular-nums">{{ number_format((float) $cost->amount_php, 2) }}</td>
-                                    @if ($canManageImports && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)
+                                    @if ($canDeleteCost && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)
                                         <td class="px-2 py-2 text-right">
                                             <form method="POST" action="{{ route('admin.import-shipments.costs.destroy', [$shipment, $cost]) }}" onsubmit="return confirm('Remove this cost and recalculate allocations?')">
                                                 @csrf @method('DELETE')
@@ -110,12 +116,12 @@
                                     @endif
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canManageImports && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED ? 4 : 3 }}" class="px-2 py-5 text-center text-slate-500">No costs recorded yet.</td></tr>
+                                <tr><td colspan="{{ $canDeleteCost && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED ? 4 : 3 }}" class="px-2 py-5 text-center text-slate-500">No costs recorded yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-                @if ($canManageImports && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)
+                @if ($canAddCost && $shipment->status !== \App\Models\ImportShipment::STATUS_RECEIVED)
                     <form method="POST" action="{{ route('admin.import-shipments.costs.store', $shipment) }}" class="grid gap-2 border-t border-[#E5E7EB] pt-3 sm:grid-cols-2">
                         @csrf
                         <label class="text-[10px] font-medium text-slate-600">Category
@@ -189,18 +195,18 @@
             </table>
         </section>
 
-        @if ($canManageImports || Auth::user()->canReceiveImportShipments())
+        @if ($canEditShipment || $canManageCustoms)
             <section class="space-y-3 border border-[#E5E7EB] bg-white p-3">
                 <h2 class="text-[13px] font-semibold">Shipment actions</h2>
-                @if ($shipment->status === \App\Models\ImportShipment::STATUS_DRAFT && $canManageImports)
+                @if ($shipment->status === \App\Models\ImportShipment::STATUS_DRAFT && $canEditShipment)
                     <form method="POST" action="{{ route('admin.import-shipments.dispatch', $shipment) }}">@csrf<button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[11px] font-medium text-white hover:bg-blue-700">Mark as dispatched / in transit</button></form>
-                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_IN_TRANSIT && $canManageImports)
+                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_IN_TRANSIT && $canEditShipment)
                     <form method="POST" action="{{ route('admin.import-shipments.arrive', $shipment) }}" class="flex flex-wrap items-end gap-2">@csrf<label class="text-[10px] font-medium text-slate-600">Actual arrival date<input type="date" name="arrival_date" required value="{{ now()->toDateString() }}" class="mt-1 block rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[11px]"></label><button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[11px] font-medium text-white hover:bg-blue-700">Record arrival</button></form>
-                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_ARRIVED && $canManageImports)
+                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_ARRIVED && $canManageCustoms)
                     <form method="POST" action="{{ route('admin.import-shipments.customs.start', $shipment) }}" class="grid gap-2 sm:grid-cols-3">@csrf<label class="text-[10px] font-medium text-slate-600">Customs reference<input name="customs_reference" maxlength="100" required class="mt-1 w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[11px]"></label><label class="text-[10px] font-medium text-slate-600">Filed date<input type="date" name="customs_filed_at" value="{{ now()->toDateString() }}" required class="mt-1 w-full rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[11px]"></label><button class="self-end rounded-sm bg-[#2563EB] px-3 py-2 text-[11px] font-medium text-white hover:bg-blue-700">Start customs clearance</button></form>
-                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_CUSTOMS_CLEARANCE && $canManageImports)
+                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_CUSTOMS_CLEARANCE && $canManageCustoms)
                     <form method="POST" action="{{ route('admin.import-shipments.customs.clear', $shipment) }}" class="flex flex-wrap items-end gap-2">@csrf<label class="text-[10px] font-medium text-slate-600">Customs cleared date<input type="date" name="customs_cleared_at" value="{{ now()->toDateString() }}" required class="mt-1 block rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[11px]"></label><button class="rounded-sm bg-[#2563EB] px-3 py-2 text-[11px] font-medium text-white hover:bg-blue-700">Record customs clearance</button></form>
-                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_CLEARED && Auth::user()->canReceiveImportShipments())
+                @elseif ($shipment->status === \App\Models\ImportShipment::STATUS_CLEARED && $canReceiveShipment)
                     <form method="POST" action="{{ route('admin.import-shipments.receive', $shipment) }}" class="flex flex-wrap items-end gap-2">@csrf<label class="text-[10px] font-medium text-slate-600">Received by<input name="received_by" maxlength="100" value="{{ Auth::user()->name }}" required class="mt-1 block rounded-sm border border-[#E5E7EB] px-2 py-1.5 text-[11px]"></label><button class="rounded-sm bg-emerald-600 px-3 py-2 text-[11px] font-medium text-white hover:bg-emerald-700">Receive into inventory</button></form>
                 @else
                     <p class="text-[11px] text-slate-500">{{ $shipment->status === \App\Models\ImportShipment::STATUS_RECEIVED ? 'This shipment has been received into inventory. Its landed costs and receipt are locked.' : 'No action is available for your role at this shipment stage.' }}</p>

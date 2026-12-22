@@ -5,7 +5,6 @@ namespace Tests\Feature\Admin;
 use App\Models\PaymentRequest;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
-use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Schema\Blueprint;
@@ -17,9 +16,15 @@ class PaymentRequestControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
     public function test_payment_request_index_and_create_form_render(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
 
         $this->actingAs($user)
             ->get(route('admin.procurement.payment-requests.index'))
@@ -49,7 +54,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_show_renders_its_order_and_actions(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = new PurchaseOrder([
             'supplier_name' => 'Example Supplier',
             'order_date' => '2026-12-21',
@@ -107,9 +112,7 @@ class PaymentRequestControllerTest extends TestCase
             'status' => 'submitted',
         ]);
 
-        $this->seed(RoleSeeder::class);
-        $executive = User::factory()->create();
-        $executive->roles()->attach(Role::where('slug', 'executive')->firstOrFail());
+        $executive = $this->userWithRbacRole('MANAGEMENT');
 
         $this->actingAs($executive)
             ->get(route('admin.procurement.payment-requests.show', $payment))
@@ -128,7 +131,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_form_displays_purchase_order_items_for_allocation(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
 
         $this->actingAs($user)
@@ -141,7 +144,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_saves_item_allocations_when_they_match_the_total(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
         $firstLine = $order->lines[0];
         $secondLine = $order->lines[1];
@@ -182,7 +185,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_draft_payment_request_can_replace_its_item_allocations(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
         $firstLine = $order->lines[0];
         $secondLine = $order->lines[1];
@@ -232,7 +235,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_rejects_allocations_that_do_not_equal_the_total(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
         $firstLine = $order->lines[0];
 
@@ -254,7 +257,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_rejects_items_from_another_order(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
         $otherOrder = $this->payableOrder('PO-000009');
         $foreignLine = $otherOrder->lines->first();
@@ -277,7 +280,7 @@ class PaymentRequestControllerTest extends TestCase
 
     public function test_payment_request_cannot_allocate_more_than_the_unpaid_amount_of_an_item(): void
     {
-        $user = User::factory()->create();
+        $user = $this->userWithRbacRole();
         $order = $this->payableOrder();
         $firstLine = $order->lines[0];
         $base = [
