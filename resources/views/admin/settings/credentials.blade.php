@@ -244,12 +244,13 @@
                                 <td class="py-3.5 text-right pr-1">
                                     <button 
                                         type="button" 
-                                        onclick="openEditUserModal({{ json_encode([
+                                        data-user="{{ json_encode([
                                             'id' => $recentUser->id,
                                             'name' => $recentUser->name,
                                             'email' => $recentUser->email,
                                             'role_ids' => $recentUser->roles->pluck('id')->toArray(),
-                                        ]) }})"
+                                        ]) }}"
+                                        onclick="openEditUserModal(JSON.parse(this.dataset.user))"
                                         class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors"
                                     >
                                         <span>Manage</span>
@@ -484,12 +485,13 @@
                                     <!-- Edit User Button -->
                                     <button 
                                         type="button" 
-                                        onclick="openEditUserModal({{ json_encode([
+                                        data-user="{{ json_encode([
                                             'id' => $userItem->id,
                                             'name' => $userItem->name,
                                             'email' => $userItem->email,
                                             'role_ids' => $userItem->roles->pluck('id')->toArray(),
-                                        ]) }})"
+                                        ]) }}"
+                                        onclick="openEditUserModal(JSON.parse(this.dataset.user))"
                                         class="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                                         title="Edit User & Roles"
                                     >
@@ -502,11 +504,12 @@
                                     @if (Auth::id() !== $userItem->id)
                                         <button 
                                             type="button" 
-                                            onclick="openDeleteUserModal({{ json_encode([
+                                            data-user="{{ json_encode([
                                                 'id' => $userItem->id,
                                                 'name' => $userItem->name,
                                                 'email' => $userItem->email,
-                                            ]) }})"
+                                            ]) }}"
+                                            onclick="openDeleteUserModal(JSON.parse(this.dataset.user))"
                                             class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                             title="Delete User"
                                         >
@@ -624,14 +627,15 @@
                         <!-- Edit Role Button -->
                         <button 
                             type="button" 
-                            onclick="openEditRoleModal({{ json_encode([
+                            data-role="{{ json_encode([
                                 'id' => $roleItem->id,
                                 'name' => $roleItem->name,
                                 'slug' => $roleItem->slug,
                                 'description' => $roleItem->description,
                                 'badge_color' => $roleItem->badge_color,
                                 'is_system' => $roleItem->is_system,
-                            ]) }})"
+                            ]) }}"
+                            onclick="openEditRoleModal(JSON.parse(this.dataset.role))"
                             class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                             title="Edit Role & Permissions"
                         >
@@ -644,11 +648,12 @@
                         @if (! $roleItem->is_system)
                             <button 
                                 type="button" 
-                                onclick="openDeleteRoleModal({{ json_encode([
+                                data-role="{{ json_encode([
                                     'id' => $roleItem->id,
                                     'name' => $roleItem->name,
                                     'users_count' => $roleItem->users_count,
-                                ]) }})"
+                                ]) }}"
+                                onclick="openDeleteRoleModal(JSON.parse(this.dataset.role))"
                                 class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                 title="Delete Role"
                             >

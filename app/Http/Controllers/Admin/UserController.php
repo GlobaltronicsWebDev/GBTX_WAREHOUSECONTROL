@@ -120,7 +120,7 @@ class UserController extends Controller
             $createdUser->roles()->sync([$role->id]);
             AuditLog::recordRoleChange($createdUser, [], [$role->id]);
             RbacAuditLog::query()->create([
-                'actor_user_id' => auth()->id(),
+                'actor_user_id' => Auth::id(),
                 'action' => 'USER_ROLE_CHANGED',
                 'target_type' => User::class,
                 'target_id' => (string) $createdUser->id,
@@ -200,7 +200,7 @@ class UserController extends Controller
             }
             if ($oldRoleId !== $nextRole->id) {
                 RbacAuditLog::query()->create([
-                    'actor_user_id' => auth()->id(),
+                    'actor_user_id' => Auth::id(),
                     'action' => 'USER_ROLE_CHANGED',
                     'target_type' => User::class,
                     'target_id' => (string) $user->id,
