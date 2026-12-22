@@ -33,4 +33,15 @@ class RequisitionControllerTest extends TestCase
             ->assertSee('Add Product')
             ->assertSee('name="items[0][item_model]"', false);
     }
+
+    public function test_requisition_list_renders_for_authorized_users(): void
+    {
+        $user = $this->userWithRbacRole('PROJECTS');
+
+        $this->actingAs($user)
+            ->get(route('admin.procurement.requisitions.index'))
+            ->assertOk()
+            ->assertSee('Requisitions')
+            ->assertSee('No requisitions matched this filter.');
+    }
 }

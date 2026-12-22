@@ -969,11 +969,15 @@ class AdminDashboardTest extends TestCase
         $this->assertSame(1, $xpath->query('//input[@name="client" and @list="srfClientSuggestions"]')->length);
         $projects = [];
         foreach ($xpath->query('//datalist[@id="srfProjectSuggestions"]/option') as $option) {
-            $projects[] = $option->getAttribute('value');
+            if ($option instanceof \DOMElement) {
+                $projects[] = $option->getAttribute('value');
+            }
         }
         $clients = [];
         foreach ($xpath->query('//datalist[@id="srfClientSuggestions"]/option') as $option) {
-            $clients[] = $option->getAttribute('value');
+            if ($option instanceof \DOMElement) {
+                $clients[] = $option->getAttribute('value');
+            }
         }
         $this->assertEqualsCanonicalizing([$project, '0'], $projects);
         $this->assertSame([$client], $clients);

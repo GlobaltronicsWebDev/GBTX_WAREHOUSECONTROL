@@ -4,7 +4,9 @@
 @section('breadcrumb', 'Requisitions')
 
 @section('content')
-    @php($permissions = app(\App\Support\RbacPermissionService::class))
+    @php
+        $permissions = app(\App\Support\RbacPermissionService::class);
+    @endphp
     <div class="space-y-4 px-3 py-4 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
             <div>
